@@ -36,11 +36,11 @@ class CategoryService:
 
 class ProductService:
     @classmethod
-    def search(cls, org_id: str, query: str, is_medicine: Optional[bool] = None, limit: int = 20) -> List[Dict[str, Any]]:
+    def search(cls, org_id: str, query: str, is_medicine: Optional[bool] = None, limit: int = 20, branch_id: Optional[str] = None) -> List[Dict[str, Any]]:
         repo = ProductRepository(organization_id=org_id)
         results = repo.search(query=query, limit=limit, is_medicine=is_medicine)
         enriched = []
-        batch_repo = BatchRepository(organization_id=org_id)
+        batch_repo = BatchRepository(organization_id=org_id, branch_id=branch_id)
         for p in results:
             d = p.to_dict()
             d["stock"] = batch_repo.get_stock_for_product(p.id)
@@ -48,10 +48,10 @@ class ProductService:
         return enriched
 
     @classmethod
-    def get_product(cls, product_id: str, org_id: str) -> Dict[str, Any]:
+    def get_product(cls, product_id: str, org_id: str, branch_id: Optional[str] = None) -> Dict[str, Any]:
         repo = ProductRepository(organization_id=org_id)
         product = repo.get_by_id_or_404(product_id)
-        batch_repo = BatchRepository(organization_id=org_id)
+        batch_repo = BatchRepository(organization_id=org_id, branch_id=branch_id)
         d = product.to_dict()
         d["stock"] = batch_repo.get_stock_for_product(product.id)
         return d
@@ -158,7 +158,7 @@ class ProductService:
     @classmethod
     def list_products(cls, org_id: str, page: int = 1, per_page: int = 50,
                       category_id: Optional[str] = None, is_medicine: Optional[bool] = None,
-                      is_active: Optional[bool] = True) -> Dict[str, Any]:
+                      is_active: Optional[bool] = True, branch_id: Optional[str] = None) -> Dict[str, Any]:
         repo = ProductRepository(organization_id=org_id)
         filters = {}
         if category_id:
@@ -168,8 +168,14 @@ class ProductService:
         if is_active is not None:
             filters["is_active"] = is_active
         items, total = repo.list(filters=filters, page=page, per_page=per_page, order_by=Product.name.asc())
+        enriched = []
+        batch_repo = BatchRepository(organization_id=org_id, branch_id=branch_id)
+        for p in items:
+            d = p.to_dict()
+            d["stock"] = batch_repo.get_stock_for_product(p.id)
+            enriched.append(d)
         return {
-            "items": [p.to_dict() for p in items],
+            "items": enriched,
             "total": total,
             "page": page,
             "per_page": per_page,

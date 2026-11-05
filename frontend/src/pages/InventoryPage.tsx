@@ -54,6 +54,18 @@ export const InventoryPage: React.FC = () => {
     }
   };
 
+  const handleOpenProductModal = async (p: Product) => {
+    setSelectedProduct(p);
+    try {
+      const res = await inventoryApi.getProduct(p.id);
+      if (res?.product) {
+        setSelectedProduct(res.product);
+      }
+    } catch (err) {
+      console.error('Failed to fetch detailed batch stock for product', err);
+    }
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchProducts();
@@ -217,7 +229,7 @@ export const InventoryPage: React.FC = () => {
                   const stockTotal = p.stock?.available_qty ?? 0;
                   const isLow = stockTotal <= p.reorder_level;
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50 transition cursor-pointer" onClick={() => setSelectedProduct(p)}>
+                    <tr key={p.id} className="hover:bg-slate-50 transition cursor-pointer" onClick={() => handleOpenProductModal(p)}>
                       <td className="px-5 py-3.5">
                         <div className="font-semibold text-slate-900">{p.name}</div>
                         {p.generic_name && (
@@ -273,7 +285,7 @@ export const InventoryPage: React.FC = () => {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedProduct(p);
+                            handleOpenProductModal(p);
                           }}
                           className="text-xs font-medium text-emerald-600 hover:text-emerald-800 p-1"
                         >

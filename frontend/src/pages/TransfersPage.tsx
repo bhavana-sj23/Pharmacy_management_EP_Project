@@ -85,6 +85,7 @@ export const TransfersPage: React.FC = () => {
 
   const handleAddItem = (batch: Batch) => {
     if (transferItems.some((it) => it.batch_id === batch.id)) return;
+    setFormError('');
     const prod = products.find((p) => p.id === batch.product_id);
     setTransferItems([
       ...transferItems,
@@ -425,15 +426,18 @@ export const TransfersPage: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <div className="flex items-center gap-1">
-                          <span className="text-slate-400">Qty:</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-slate-500 dark:text-slate-400 font-medium">Qty:</span>
                           <input
                             type="number"
                             min={1}
                             max={it.available_qty}
-                            value={it.quantity}
-                            onChange={(e) => handleItemQtyChange(it.batch_id, parseInt(e.target.value) || 1)}
-                            className="w-16 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded text-center font-bold"
+                            value={it.quantity || ''}
+                            onChange={(e) => {
+                              const val = e.target.value === '' ? 1 : parseInt(e.target.value, 10);
+                              handleItemQtyChange(it.batch_id, isNaN(val) ? 1 : val);
+                            }}
+                            className="w-20 px-2.5 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg text-center font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm shadow-sm"
                           />
                         </div>
                         <button

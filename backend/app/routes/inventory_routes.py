@@ -30,13 +30,20 @@ def list_products():
     category_id = request.args.get("category_id")
     page = int(request.args.get("page", 1))
     per_page = int(request.args.get("per_page", 50))
+    branch_id = request.args.get("branch_id") or getattr(user, "branch_id", None)
 
     is_medicine = None
     if is_medicine_str is not None:
         is_medicine = is_medicine_str.lower() in ("true", "1")
 
     if query:
-        products = ProductService.search(user.organization_id, query=query, is_medicine=is_medicine, limit=per_page)
+        products = ProductService.search(
+            user.organization_id,
+            query=query,
+            is_medicine=is_medicine,
+            limit=per_page,
+            branch_id=branch_id,
+        )
         return jsonify({
             "items": products,
             "total": len(products),
@@ -50,7 +57,8 @@ def list_products():
         page=page,
         per_page=per_page,
         category_id=category_id,
-        is_medicine=is_medicine
+        is_medicine=is_medicine,
+        branch_id=branch_id,
     )
     return jsonify(result), 200
 
@@ -58,7 +66,8 @@ def list_products():
 @jwt_required()
 def get_product(product_id):
     user = get_current_user()
-    product = ProductService.get_product(product_id, user.organization_id)
+    branch_id = request.args.get("branch_id") or getattr(user, "branch_id", None)
+    product = ProductService.get_product(product_id, user.organization_id, branch_id=branch_id)
     return jsonify({"product": product}), 200
 
 @inventory_bp.route("/products/barcode/<barcode>", methods=["GET"])

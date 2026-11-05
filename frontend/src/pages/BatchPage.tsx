@@ -1,0 +1,352 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Clock,
+  AlertOctagon,
+  AlertTriangle,
+  CheckCircle2,
+  Calendar,
+  Layers,
+  SlidersHorizontal,
+  X
+} from 'lucide-react';
+import { batchApi } from '../services/api';
+import type { ExpirySummary, Batch } from '../types';
+
+export const BatchPage: React.FC = () => {
+  const [summary, setSummary] = useState<ExpirySummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'expired' | '30' | '60' | '90'>('30');
+  const [adjustBatch, setAdjustBatch] = useState<Batch | null>(null);
+  const [adjustDelta, setAdjustDelta] = useState<string>('0');
+  const [adjustReason, setAdjustReason] = useState<string>('Physical stock variance count');
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustMessage, setAdjustMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const fetchExpiry = async () => {
+    try {
+      setLoading(true);
+      const res = await batchApi.getExpirySummary();
+      setSummary(res);
+    } catch (err) {
+      console.error('Failed to load expiry summary', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchExpiry();
+  }, []);
+
+  const handleStockAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustBatch) return;
+    const delta = parseInt(adjustDelta);
+    if (isNaN(delta) || delta === 0) {
+      setAdjustMessage({ type: 'error', text: 'Please enter a non-zero adjustment delta.' });
+      return;
+    }
+    setAdjusting(true);
+    setAdjustMessage(null);
+    try {
+      await batchApi.adjustStock(adjustBatch.id, {
+        quantity_delta: delta,
+        reason: adjustReason,
+      });
+      setAdjustMessage({ type: 'success', text: `Stock successfully adjusted by ${delta > 0 ? `+${delta}` : delta} units.` });
+      setTimeout(() => {
+        setAdjustBatch(null);
+        setAdjustMessage(null);
+        setAdjustDelta('0');
+        fetchExpiry();
+      }, 1200);
+    } catch (err: any) {
+      setAdjustMessage({ type: 'error', text: err?.error?.message || 'Failed to adjust stock.' });
+    } finally {
+      setAdjusting(false);
+    }
+  };
+
+  const getActiveList = (): Batch[] => {
+    if (!summary) return [];
+    if (activeTab === 'expired') return summary.expired.batches;
+    if (activeTab === '30') return summary.expiring_30.batches;
+    if (activeTab === '60') return summary.expiring_60.batches;
+    return summary.expiring_90.batches;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <Clock className="w-6 h-6 text-amber-600" />
+          Expiry Tracking & Batch Management
+        </h1>
+        <p className="text-sm text-slate-500 mt-1">
+          Monitor near-expiry buckets (30/60/90 days), quarantine expired stock, and execute physical adjustments.
+        </p>
+      </div>
+
+      {/* 4 Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Expired */}
+        <div
+          onClick={() => setActiveTab('expired')}
+          className={`cursor-pointer p-4 rounded-xl border transition shadow-xs ${
+            activeTab === 'expired'
+              ? 'bg-rose-50 border-rose-300 ring-2 ring-rose-400'
+              : 'bg-white border-slate-200 hover:border-rose-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
+              <AlertOctagon className="w-4 h-4 text-rose-600" />
+              Expired Stock
+            </span>
+            <span className="text-2xl font-extrabold text-rose-800">
+              {summary ? summary.expired.count : '—'}
+            </span>
+          </div>
+          <p className="text-[11px] text-rose-600 mt-2 font-medium">Must quarantine & return to supplier</p>
+        </div>
+
+        {/* Expiring in 30 Days */}
+        <div
+          onClick={() => setActiveTab('30')}
+          className={`cursor-pointer p-4 rounded-xl border transition shadow-xs ${
+            activeTab === '30'
+              ? 'bg-amber-50 border-amber-300 ring-2 ring-amber-400'
+              : 'bg-white border-slate-200 hover:border-amber-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+              Expiring &le; 30 Days
+            </span>
+            <span className="text-2xl font-extrabold text-amber-900">
+              {summary ? summary.expiring_30.count : '—'}
+            </span>
+          </div>
+          <p className="text-[11px] text-amber-700 mt-2 font-medium">Priority FEFO dispatch or discount</p>
+        </div>
+
+        {/* Expiring in 31-60 Days */}
+        <div
+          onClick={() => setActiveTab('60')}
+          className={`cursor-pointer p-4 rounded-xl border transition shadow-xs ${
+            activeTab === '60'
+              ? 'bg-yellow-50 border-yellow-300 ring-2 ring-yellow-400'
+              : 'bg-white border-slate-200 hover:border-yellow-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-yellow-800 flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-yellow-600" />
+              Expiring 31-60 Days
+            </span>
+            <span className="text-2xl font-extrabold text-yellow-900">
+              {summary ? summary.expiring_60.count : '—'}
+            </span>
+          </div>
+          <p className="text-[11px] text-yellow-700 mt-2 font-medium">Monitor movement rate</p>
+        </div>
+
+        {/* Expiring in 61-90 Days */}
+        <div
+          onClick={() => setActiveTab('90')}
+          className={`cursor-pointer p-4 rounded-xl border transition shadow-xs ${
+            activeTab === '90'
+              ? 'bg-emerald-50 border-emerald-300 ring-2 ring-emerald-400'
+              : 'bg-white border-slate-200 hover:border-emerald-200'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              Expiring 61-90 Days
+            </span>
+            <span className="text-2xl font-extrabold text-emerald-900">
+              {summary ? summary.expiring_90.count : '—'}
+            </span>
+          </div>
+          <p className="text-[11px] text-emerald-700 mt-2 font-medium">Healthy short-term shelf life</p>
+        </div>
+      </div>
+
+      {/* Batches Table for Selected Bucket */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+          <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <Layers className="w-4 h-4 text-slate-500" />
+            {activeTab === 'expired' && 'Expired Batches (Block from Billing)'}
+            {activeTab === '30' && 'Batches Expiring in Next 30 Days'}
+            {activeTab === '60' && 'Batches Expiring in 31 to 60 Days'}
+            {activeTab === '90' && 'Batches Expiring in 61 to 90 Days'}
+          </h3>
+          <span className="text-xs text-slate-500">
+            Total {getActiveList().length} batch records
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm text-slate-700">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Batch Number</th>
+                <th className="px-4 py-3">Expiry Date</th>
+                <th className="px-4 py-3">Days Left</th>
+                <th className="px-4 py-3">MRP (₹)</th>
+                <th className="px-4 py-3 text-center">On-Hand Qty</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-slate-400">
+                    Loading batch data...
+                  </td>
+                </tr>
+              ) : getActiveList().length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-slate-400">
+                    No batches found in this category.
+                  </td>
+                </tr>
+              ) : (
+                getActiveList().map((b) => (
+                  <tr key={b.id} className="hover:bg-slate-50 transition">
+                    <td className="px-5 py-3 font-mono font-semibold text-slate-800">
+                      {b.batch_number}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-medium text-slate-700">{b.expiry_date || 'No Expiry'}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {b.days_to_expiry !== null && b.days_to_expiry !== undefined ? (
+                        b.days_to_expiry < 0 ? (
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
+                            Expired ({Math.abs(b.days_to_expiry)}d ago)
+                          </span>
+                        ) : (
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                            {b.days_to_expiry} days left
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">
+                      ₹{b.mrp}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-slate-800">
+                      {b.quantity}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => {
+                          setAdjustBatch(b);
+                          setAdjustDelta('0');
+                          setAdjustMessage(null);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md text-xs font-semibold transition"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        Adjust Stock
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Adjust Stock Modal */}
+      {adjustBatch && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Stock Adjustment</h3>
+                <p className="text-xs text-slate-500 font-mono">Batch #{adjustBatch.batch_number}</p>
+              </div>
+              <button onClick={() => setAdjustBatch(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {adjustMessage && (
+              <div
+                className={`p-3 rounded-lg text-xs font-medium ${
+                  adjustMessage.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                }`}
+              >
+                {adjustMessage.text}
+              </div>
+            )}
+
+            <div className="bg-slate-50 p-3 rounded-lg text-xs flex justify-between items-center">
+              <span className="text-slate-500">Current On-Hand Stock:</span>
+              <span className="font-bold text-slate-900 text-sm">{adjustBatch.quantity} units</span>
+            </div>
+
+            <form onSubmit={handleStockAdjust} className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">
+                  Quantity Delta (Positive to Add, Negative to Deduct) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  value={adjustDelta}
+                  onChange={(e) => setAdjustDelta(e.target.value)}
+                  placeholder="e.g. +5 or -2"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono font-bold focus:border-emerald-500 focus:outline-hidden"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  New expected quantity: {Math.max(0, adjustBatch.quantity + (parseInt(adjustDelta) || 0))} units
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Reason for Audit Ledger *</label>
+                <input
+                  type="text"
+                  required
+                  value={adjustReason}
+                  onChange={(e) => setAdjustReason(e.target.value)}
+                  placeholder="e.g. Damaged during storage / Physical audit variance"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAdjustBatch(null)}
+                  className="px-3 py-1.5 border border-slate-200 rounded-lg text-slate-600 font-medium hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={adjusting}
+                  className="px-4 py-1.5 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {adjusting ? 'Adjusting...' : 'Confirm Adjustment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

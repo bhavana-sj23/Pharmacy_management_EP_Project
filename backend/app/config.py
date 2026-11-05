@@ -1,0 +1,64 @@
+import os
+from datetime import timedelta
+from dotenv import load_dotenv
+
+load_dotenv()
+
+class BaseConfig:
+    SECRET_KEY = os.getenv("SECRET_KEY", "vinayaka-medicals-production-secret-key-2026")
+    APP_NAME = "Shree Vinayaka Medicals & General Store"
+    
+    # Database
+    # Support postgresql://, postgresql+psycopg://, or fallback to sqlite for standalone test
+    raw_db_url = os.getenv("DATABASE_URL", "sqlite:///vinayaka_local.db")
+    if raw_db_url.startswith("postgres://"):
+        raw_db_url = raw_db_url.replace("postgres://", "postgresql+psycopg://", 1)
+    elif raw_db_url.startswith("postgresql://") and "+psycopg" not in raw_db_url:
+        raw_db_url = raw_db_url.replace("postgresql://", "postgresql+psycopg://", 1)
+        
+    SQLALCHEMY_DATABASE_URI = raw_db_url
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+    } if not raw_db_url.startswith("sqlite") else {}
+
+    # JWT Authentication
+    JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "vinayaka-jwt-secret-key-secure-2026")
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)
+    JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
+    JWT_TOKEN_LOCATION = ["headers"]
+    JWT_HEADER_NAME = "Authorization"
+    JWT_HEADER_TYPE = "Bearer"
+
+    # Supabase (Storage and DB only, zero direct browser access)
+    SUPABASE_URL = os.getenv("SUPABASE_URL", "")
+    SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
+    SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "prescriptions-private")
+
+    # CORS
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000").split(",")
+
+
+class DevelopmentConfig(BaseConfig):
+    DEBUG = True
+    ENV = "development"
+
+
+class TestingConfig(BaseConfig):
+    TESTING = True
+    DEBUG = True
+    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+
+
+class ProductionConfig(BaseConfig):
+    DEBUG = False
+    ENV = "production"
+
+
+config_by_name = {
+    "development": DevelopmentConfig,
+    "testing": TestingConfig,
+    "production": ProductionConfig,
+}
+

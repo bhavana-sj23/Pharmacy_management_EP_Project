@@ -153,3 +153,39 @@ def test_pos_cash_register_shift(client, cashier_token):
     closed = close_res.get_json()["session"]
     assert closed["status"] == "closed"
     assert "discrepancy" in closed
+
+def test_pos_network_host_and_public_invoice_qr(client, cashier_token):
+    # 1. Test LAN IP network-host endpoint
+    net_res = client.get("/api/v1/pos/network-host")
+    assert net_res.status_code == 200
+    net_data = net_res.get_json()
+    assert "lan_ip" in net_data
+    assert net_data["default_port"] == 5173
+
+    # 2. Fetch or create a test invoice
+    inv_list_res = client.get("/api/v1/pos/invoices", headers={"Authorization": f"Bearer {cashier_token}"})
+    assert inv_list_res.status_code == 200
+    invoices = inv_list_res.get_json()["items"]
+    assert len(invoices) > 0
+    inv_id = invoices[0]["id"]
+
+    # 3. Test public invoice JSON retrieval (no Authorization token needed!)
+    pub_res = client.get(f"/api/v1/pos/public/invoices/{inv_id}")
+    assert pub_res.status_code == 200
+    pub_data = pub_res.get_json()["invoice"]
+    assert pub_data["id"] == inv_id
+    assert "invoice_number" in pub_data
+    assert "items" in pub_data
+    assert "store" in pub_data
+
+    # 4. Test public invoice PDF generation (no Authorization token needed!)
+    pdf_res = client.get(f"/api/v1/pos/public/invoices/{inv_id}/pdf")
+    assert pdf_res.status_code == 200
+    assert pdf_res.mimetype == "application/pdf"
+    assert len(pdf_res.data) > 1000
+    # Valid PDF magic bytes
+    assert pdf_res.data[:4] == b"%PDF"
+
+    # 5. Test 404 for non-existent invoice
+    not_found_res = client.get("/api/v1/pos/public/invoices/00000000-0000-0000-0000-000000000000")
+    assert not_found_res.status_code == 404

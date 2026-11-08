@@ -30,26 +30,21 @@ export const DashboardPage: React.FC = () => {
   useEffect(() => {
     const loadDashboardData = async () => {
       try {
-        const orgRes = await orgApi.getOrganization();
-        setStoreInfo(orgRes.organization);
+        const [orgRes, prodRes, expRes, regRes, invRes, logsRes] = await Promise.allSettled([
+          orgApi.getOrganization(),
+          inventoryApi.listProducts({ per_page: 1 }),
+          batchApi.getExpirySummary(),
+          posApi.getCurrentRegister(),
+          posApi.listInvoices({ per_page: 1 }),
+          hasPermission('audit:read') ? auditApi.listLogs(1, 6) : Promise.resolve(null),
+        ]);
 
-        // Fetch catalog & live counters
-        const prodRes = await inventoryApi.listProducts({ per_page: 1 });
-        setTotalProducts(prodRes.total);
-
-        const expRes = await batchApi.getExpirySummary();
-        setExpirySummary(expRes);
-
-        const regRes = await posApi.getCurrentRegister();
-        setRegisterSession(regRes.session);
-
-        const invRes = await posApi.listInvoices({ per_page: 1 });
-        setTodayBillsCount(invRes.total);
-
-        if (hasPermission('audit:read')) {
-          const logsRes = await auditApi.listLogs(1, 6);
-          setRecentLogs(logsRes.items);
-        }
+        if (orgRes.status === 'fulfilled' && orgRes.value) setStoreInfo(orgRes.value.organization);
+        if (prodRes.status === 'fulfilled' && prodRes.value) setTotalProducts(prodRes.value.total);
+        if (expRes.status === 'fulfilled' && expRes.value) setExpirySummary(expRes.value);
+        if (regRes.status === 'fulfilled' && regRes.value) setRegisterSession(regRes.value.session);
+        if (invRes.status === 'fulfilled' && invRes.value) setTodayBillsCount(invRes.value.total);
+        if (logsRes.status === 'fulfilled' && logsRes.value) setRecentLogs(logsRes.value.items);
       } catch (err) {
         console.error('Failed to load dashboard data', err);
       }

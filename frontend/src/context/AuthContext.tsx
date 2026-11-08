@@ -68,14 +68,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToken(res.access_token);
       setUser(res.user);
 
-      // Load branches immediately
-      const branchRes = await orgApi.getBranches();
-      setBranches(branchRes.branches);
-      if (branchRes.branches.length > 0) {
-        const hq = branchRes.branches.find((b: Branch) => b.is_headquarters) || branchRes.branches[0];
-        setActiveBranchState(hq);
-        localStorage.setItem('active_branch_id', hq.id);
-      }
+      // Load branches in background so login transitions immediately without waiting for a second network call
+      orgApi.getBranches().then((branchRes) => {
+        if (branchRes?.branches?.length > 0) {
+          setBranches(branchRes.branches);
+          const savedBranchId = localStorage.getItem('active_branch_id');
+          const matched = branchRes.branches.find((b: Branch) => b.id === savedBranchId);
+          const active = matched || branchRes.branches.find((b: Branch) => b.is_headquarters) || branchRes.branches[0];
+          setActiveBranchState(active);
+          localStorage.setItem('active_branch_id', active.id);
+        }
+      }).catch(() => {});
     } finally {
       setIsLoading(false);
     }

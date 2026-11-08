@@ -1,19 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Lock, User as UserIcon, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Lock, User as UserIcon, AlertCircle, ArrowRight, ShieldCheck, Loader2 } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
   const [username, setUsername] = useState('owner');
   const [password, setPassword] = useState('Owner@123');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeLoggingInRole, setActiveLoggingInRole] = useState<string | null>(null);
+  const [showColdStartNotice, setShowColdStartNotice] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const from = location.state?.from?.pathname || '/';
+
+  // Automatically pre-warm backend on page load so cold start happens in background
+  useEffect(() => {
+    const apiUrl = import.meta.env.VITE_API_URL || '';
+    fetch(`${apiUrl}/health`).catch(() => {});
+  }, []);
+
+  // Show cold-start message if request takes > 3.5 seconds
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (isSubmitting) {
+      timer = setTimeout(() => {
+        setShowColdStartNotice(true);
+      }, 3500);
+    } else {
+      setShowColdStartNotice(false);
+    }
+    return () => clearTimeout(timer);
+  }, [isSubmitting]);
 
   const demoRoles = [
     { label: 'Store Owner', username: 'owner', role: 'Full System Access', color: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100/70' },
@@ -22,19 +43,14 @@ export const LoginPage: React.FC = () => {
     { label: 'Billing Cashier', username: 'cashier', role: 'Counter POS & Fast Bill', color: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100/70' },
   ];
 
-  const handleQuickSelect = (demoUsername: string) => {
-    setUsername(demoUsername);
-    const capitalized = demoUsername.charAt(0).toUpperCase() + demoUsername.slice(1);
-    setPassword(`${capitalized}@123`);
-    setError(null);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeLogin = async (userToAuth: string, passToAuth: string, roleLabel?: string) => {
+    if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
+    if (roleLabel) setActiveLoggingInRole(roleLabel);
+
     try {
-      await login({ username, password });
+      await login({ username: userToAuth, password: passToAuth });
       navigate(from, { replace: true });
     } catch (err: any) {
       if (err?.error?.message) {
@@ -44,7 +60,22 @@ export const LoginPage: React.FC = () => {
       }
     } finally {
       setIsSubmitting(false);
+      setActiveLoggingInRole(null);
     }
+  };
+
+  const handleQuickSelect = (demoUsername: string, label: string) => {
+    setUsername(demoUsername);
+    const capitalized = demoUsername.charAt(0).toUpperCase() + demoUsername.slice(1);
+    const pwd = `${capitalized}@123`;
+    setPassword(pwd);
+    // Instant 1-click login on role selection
+    executeLogin(demoUsername, pwd, label);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    executeLogin(username, password);
   };
 
   return (
@@ -117,10 +148,13 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition-colors disabled:opacity-50"
+                className="w-full flex justify-center items-center py-2.5 px-4 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-sky-600 hover:bg-sky-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-sky-500 transition-colors disabled:opacity-60"
               >
                 {isSubmitting ? (
-                  <span>Authenticating...</span>
+                  <span className="flex items-center">
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Authenticating{activeLoggingInRole ? ` as ${activeLoggingInRole}` : ''}...
+                  </span>
                 ) : (
                   <>
                     <span>Sign In to Terminal</span>
@@ -131,28 +165,50 @@ export const LoginPage: React.FC = () => {
             </div>
           </form>
 
+          {/* Cold-start notification when backend is waking up */}
+          {showColdStartNotice && (
+            <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-start space-x-2 animate-pulse">
+              <Loader2 className="w-4 h-4 shrink-0 text-amber-600 animate-spin mt-0.5" />
+              <div>
+                <span className="font-bold">Waking up cloud server:</span> Render free instances hibernate after 15m of inactivity. The first request takes 20-30 seconds to wake up. Once awake, everything runs at sub-second speed!
+              </div>
+            </div>
+          )}
+
           {/* Quick Demo Logins Selection */}
           <div className="mt-6 pt-5 border-t border-slate-100">
-            <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">
-              <ShieldCheck className="w-4 h-4 text-sky-600" />
-              <span>Select Demo Role to Test</span>
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <ShieldCheck className="w-4 h-4 text-sky-600" />
+                <span>1-Click Demo Login</span>
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">Instant Test</span>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
-              {demoRoles.map((r) => (
-                <button
-                  key={r.username}
-                  type="button"
-                  onClick={() => handleQuickSelect(r.username)}
-                  className={`text-left p-2.5 rounded-xl border text-xs transition-all shadow-sm hover:scale-[1.02] ${
-                    username === r.username
-                      ? 'ring-2 ring-sky-600 border-sky-400 font-semibold bg-white'
-                      : ''
-                  } ${r.color}`}
-                >
-                  <div className="font-bold leading-tight">{r.label}</div>
-                  <div className="text-[11px] opacity-75 truncate mt-0.5">{r.role}</div>
-                </button>
-              ))}
+              {demoRoles.map((r) => {
+                const isThisLoggingIn = isSubmitting && activeLoggingInRole === r.label;
+                return (
+                  <button
+                    key={r.username}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => handleQuickSelect(r.username, r.label)}
+                    className={`text-left p-2.5 rounded-xl border text-xs transition-all shadow-sm hover:scale-[1.02] disabled:opacity-50 cursor-pointer ${
+                      username === r.username
+                        ? 'ring-2 ring-sky-600 border-sky-400 font-semibold bg-white'
+                        : ''
+                    } ${r.color}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold leading-tight">{r.label}</span>
+                      {isThisLoggingIn && <Loader2 className="w-3 h-3 animate-spin text-sky-600" />}
+                    </div>
+                    <div className="text-[11px] opacity-75 truncate mt-0.5">
+                      {isThisLoggingIn ? 'Logging in...' : r.role}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

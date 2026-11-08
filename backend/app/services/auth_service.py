@@ -54,7 +54,6 @@ class AuthService:
         user.failed_login_attempts = 0
         user.locked_until = None
         user.last_login_at = now
-        db.session.commit()
 
         # Generate tokens
         additional_claims = {

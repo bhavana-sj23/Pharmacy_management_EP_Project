@@ -20,7 +20,7 @@ import type {
   StockTransfer,
 } from '../types';
 
-const BASE_URL = '';
+const BASE_URL = import.meta.env.VITE_API_URL || '';
 
 class ApiClient {
   private getHeaders(): HeadersInit {

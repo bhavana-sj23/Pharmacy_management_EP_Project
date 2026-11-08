@@ -32,10 +32,11 @@ export const PublicInvoicePage: React.FC = () => {
   const [invoice, setInvoice] = useState<InvoiceData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const apiBase = import.meta.env.VITE_API_URL || '';
 
   useEffect(() => {
     if (!id) return;
-    fetch(`/api/v1/pos/public/invoices/${id}`)
+    fetch(`${apiBase}/api/v1/pos/public/invoices/${id}`)
       .then((res) => {
         if (!res.ok) throw new Error('Invoice not found or expired');
         return res.json();
@@ -81,7 +82,7 @@ export const PublicInvoicePage: React.FC = () => {
   const storeGstin = store.store_gstin || '29ABCDE1234F1Z5';
   const storeDl = `20B-${store.store_dl_20b || 'KA-1234'} / 21B-${store.store_dl_21b || 'KA-5678'}`;
 
-  const pdfDownloadUrl = `/api/v1/pos/public/invoices/${invoice.id}/pdf`;
+  const pdfDownloadUrl = `${apiBase}/api/v1/pos/public/invoices/${invoice.id}/pdf`;
 
   return (
     <div className="min-h-screen bg-slate-100 py-6 px-3 sm:px-6">

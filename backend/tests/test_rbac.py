@@ -14,7 +14,7 @@ def test_owner_can_access_user_management(client, owner_token):
     assert res.status_code == 200
     data = res.get_json()
     assert "items" in data
-    assert data["total"] >= 7
+    assert data["total"] >= 4
 
 
 def test_cashier_cannot_update_store_settings(client, cashier_token):

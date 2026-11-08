@@ -18,7 +18,8 @@ import {
   Clock,
   Layers,
   Store,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Stethoscope
 } from 'lucide-react';
 
 interface NavItem {
@@ -96,6 +97,13 @@ export const Sidebar: React.FC = () => {
     {
       label: 'Statutory Compliance',
       items: [
+        {
+          title: 'Prescriptions',
+          path: '/prescriptions',
+          icon: Stethoscope,
+          badge: 'Rx',
+          permission: 'rx:read',
+        },
         {
           title: 'Controlled Drugs',
           path: '/controlled-drugs',

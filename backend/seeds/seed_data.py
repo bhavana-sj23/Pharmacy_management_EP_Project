@@ -29,6 +29,7 @@ def seed_database(app=None):
             # Inventory & Products
             ("inventory:read", "View Catalog & Stock", "inventory", "Browse products, batches, stock levels"),
             ("inventory:create", "Add Catalog Products", "inventory", "Create medicine and general items"),
+            ("inventory:edit", "Edit Catalog Products & Batches", "inventory", "Update product pricing and batch details"),
             ("inventory:adjust", "Adjust Stock Quantity", "inventory", "Write-off damage or manual stock correction"),
             ("inventory:stocktake", "Perform Stock-Take Audit", "inventory", "Physical vs system stock audit"),
             # Prescriptions & Controlled Drugs
@@ -40,8 +41,11 @@ def seed_database(app=None):
             ("customers:read", "View Customer Profiles", "customers", "Browse customer details, credit, chronic notes"),
             ("customers:write", "Manage Customer Profiles", "customers", "Create and update patient profiles"),
             # Purchases & Suppliers
+            ("suppliers:read", "View Suppliers", "suppliers", "Browse suppliers directory"),
+            ("suppliers:manage", "Manage Suppliers", "suppliers", "Add and edit vendor records"),
             ("purchases:read", "View Purchases & Suppliers", "purchases", "Browse purchase orders, GRN, suppliers"),
             ("purchases:create", "Create Purchase Orders & GRN", "purchases", "Receive vendor goods and record invoices"),
+            ("purchases:post", "Post Purchase Invoices", "purchases", "Finalize and post GRN into inventory and ledger"),
             # Ledgers & Accounts
             ("ledger:read", "View Financial Ledgers", "accounts", "Inspect customer udhaar, supplier payables"),
             ("ledger:write", "Record Ledger Payments", "accounts", "Collect payments, daybook entries, reconciliations"),
@@ -62,24 +66,25 @@ def seed_database(app=None):
         db.session.commit()
         all_perms = {p.code: p for p in Permission.query.all()}
 
-        # 2. Seed Roles
+        # 2. Seed 4 Essential Pharmacy Roles
         role_definitions = {
             "owner": {
                 "display_name": "Store Owner / Administrator",
-                "description": "Full access to all multi-branch operations, compliance, financial reports, settings and audit logs.",
+                "description": "Full access to all pharmacy operations, multi-branch, compliance, finance, settings, staff and audit logs.",
                 "is_system_role": True,
                 "permissions": list(all_perms.keys()),
             },
             "branch_manager": {
                 "display_name": "Branch Manager",
-                "description": "Supervises branch sales, staff, stock-take, purchase orders, approvals and discounts.",
+                "description": "Manages branch operations, stock, purchases, suppliers, GRN, ledger accounts, reports and staff.",
                 "is_system_role": True,
                 "permissions": [
                     "pos:read", "pos:bill:create", "pos:bill:discount", "pos:bill:void", "pos:return",
-                    "inventory:read", "inventory:create", "inventory:adjust", "inventory:stocktake",
+                    "inventory:read", "inventory:create", "inventory:edit", "inventory:adjust", "inventory:stocktake",
+                    "suppliers:read", "suppliers:manage",
+                    "purchases:read", "purchases:create", "purchases:post",
                     "rx:read", "rx:create", "controlled_drugs:read", "controlled_drugs:write",
                     "customers:read", "customers:write",
-                    "purchases:read", "purchases:create",
                     "ledger:read", "ledger:write",
                     "reports:read", "reports:export",
                     "users:manage", "audit:read",
@@ -90,16 +95,17 @@ def seed_database(app=None):
                 "description": "Dispenses medicines, reviews doctor prescriptions, verifies drug interactions, maintains Schedule H/H1/X registers.",
                 "is_system_role": True,
                 "permissions": [
-                    "pos:read", "pos:bill:create", "pos:return",
+                    "pos:read", "pos:bill:create", "pos:bill:discount", "pos:return",
                     "inventory:read",
                     "rx:read", "rx:create", "controlled_drugs:read", "controlled_drugs:write",
                     "customers:read", "customers:write",
+                    "ledger:read",
                     "reports:read",
                 ],
             },
             "cashier": {
                 "display_name": "Billing Cashier",
-                "description": "Fast counter billing, barcode scanning, collecting cash/UPI payments, receipt printing.",
+                "description": "Counter POS billing, barcode scanning, cash and credit payment collection, receipts and e-invoices.",
                 "is_system_role": True,
                 "permissions": [
                     "pos:read", "pos:bill:create",
@@ -107,42 +113,6 @@ def seed_database(app=None):
                     "rx:read",
                     "customers:read", "customers:write",
                     "ledger:read",
-                ],
-            },
-            "inventory_clerk": {
-                "display_name": "Inventory & Stock Clerk",
-                "description": "Manages batch entries, goods receipt notes (GRN), supplier returns, barcode label printing, stock adjustments.",
-                "is_system_role": True,
-                "permissions": [
-                    "inventory:read", "inventory:create", "inventory:adjust", "inventory:stocktake",
-                    "purchases:read", "purchases:create",
-                ],
-            },
-            "accountant": {
-                "display_name": "Store Accountant",
-                "description": "Monitors customer credit/udhaar, supplier payables, daybook reconciliation, GST summaries and accounting export.",
-                "is_system_role": True,
-                "permissions": [
-                    "pos:read",
-                    "customers:read",
-                    "purchases:read",
-                    "ledger:read", "ledger:write",
-                    "reports:read", "reports:export",
-                ],
-            },
-            "auditor": {
-                "display_name": "Compliance Auditor (Read-Only)",
-                "description": "Read-only inspection of sales records, controlled drug registers, tax invoices, and audit logs.",
-                "is_system_role": True,
-                "permissions": [
-                    "pos:read",
-                    "inventory:read",
-                    "rx:read",
-                    "controlled_drugs:read",
-                    "purchases:read",
-                    "ledger:read",
-                    "reports:read",
-                    "audit:read",
                 ],
             },
         }
@@ -287,16 +257,27 @@ def seed_database(app=None):
                 db.session.add(s)
         db.session.commit()
 
-        # 6. Seed Demo Users for each Role
+        # 6. Seed 4 Essential Demo Users
         demo_users = [
             ("owner", "owner@vinayakamedicals.com", "Owner@123", "Shree Vinayaka Owner", "owner", main_branch.id),
-            ("manager", "manager@vinayakamedicals.com", "Manager@123", "Ramesh Kumar (Manager)", "branch_manager", main_branch.id),
+            ("manager", "manager@vinayakamedicals.com", "Manager@123", "Ramesh Kumar (Branch Manager)", "branch_manager", main_branch.id),
             ("pharmacist", "pharmacist@vinayakamedicals.com", "Pharmacist@123", "Priya Sharma (Reg. Pharmacist)", "pharmacist", main_branch.id),
             ("cashier", "cashier@vinayakamedicals.com", "Cashier@123", "Anand Gowda (Counter Cashier)", "cashier", main_branch.id),
-            ("inventory", "inventory@vinayakamedicals.com", "Inventory@123", "Suresh Patil (Stock Clerk)", "inventory_clerk", main_branch.id),
-            ("accountant", "accountant@vinayakamedicals.com", "Accountant@123", "Venkatesh Rao (Accountant)", "accountant", main_branch.id),
-            ("auditor", "auditor@vinayakamedicals.com", "Auditor@123", "Deepak Verma (Compliance Auditor)", "auditor", main_branch.id),
         ]
+
+        # Clean up legacy demo users & unused roles
+        legacy_usernames = ["inventory", "accountant", "auditor"]
+        legacy_role_names = ["inventory_clerk", "accountant", "auditor"]
+        for leg_u in legacy_usernames:
+            old_user = User.query.filter_by(username=leg_u).first()
+            if old_user:
+                db.session.delete(old_user)
+        db.session.commit()
+        for leg_r in legacy_role_names:
+            old_role = Role.query.filter_by(name=leg_r).first()
+            if old_role and old_role.users.count() == 0:
+                db.session.delete(old_role)
+        db.session.commit()
 
         for username, email, pwd, full_name, role_name, b_id in demo_users:
             user = User.query.filter_by(username=username).first()
@@ -314,6 +295,11 @@ def seed_database(app=None):
                 db.session.add(user)
                 db.session.commit()
                 print(f"Created Demo User: {username} ({full_name}) -> Role: {role_name}")
+            else:
+                user.role_id = roles_dict[role_name].id
+                user.set_password(pwd)
+                user.full_name = full_name
+                db.session.commit()
 
         print("Foundation database seeding completed successfully.")
 

@@ -18,8 +18,10 @@ __pycache__/
 *.so
 .Python
 backend/venv/
+backend/.venv/
 backend/env/
 venv/
+.venv/
 env/
 ENV/
 build/

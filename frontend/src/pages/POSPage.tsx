@@ -515,7 +515,7 @@ export const POSPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)] gap-3 select-none">
+    <div className="flex flex-col min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] gap-3 select-none">
       {/* Top POS Action Toolbar */}
       <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -659,9 +659,9 @@ export const POSPage: React.FC = () => {
           </div>
 
           {/* Cart Table */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-x-auto overflow-y-auto">
             {cart.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center p-8 text-slate-400 text-center">
+              <div className="h-full min-h-[220px] flex flex-col items-center justify-center p-8 text-slate-400 text-center">
                 <ShoppingCart className="w-12 h-12 text-slate-300 stroke-1 mb-2" />
                 <p className="font-semibold text-slate-700 text-sm">Counter Cart is Empty</p>
                 <p className="text-xs text-slate-400 mt-1 max-w-sm">
@@ -669,7 +669,7 @@ export const POSPage: React.FC = () => {
                 </p>
               </div>
             ) : (
-              <table className="w-full text-left text-xs text-slate-700">
+              <table className="w-full min-w-[560px] text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider font-semibold text-slate-500 sticky top-0 z-10">
                   <tr>
                     <th className="px-3.5 py-2.5">Item & Salt</th>

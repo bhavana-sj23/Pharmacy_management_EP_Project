@@ -20,7 +20,7 @@ interface TopNavbarProps {
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOpenMobileMenu }) => {
   const { user, branches, activeBranch, setActiveBranch, logout } = useAuth();
-  const { isOnline, syncPendingCount, triggerManualSync, isSyncing } = useOffline();
+  const { isOnline, triggerManualSync, isSyncing } = useOffline();
   const [isBranchDropdownOpen, setIsBranchDropdownOpen] = useState(false);
   const [isUserDropdownOpen, setIsUserDropdownOpen] = useState(false);
 
@@ -99,25 +99,20 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
       </div>
 
       {/* Right: Sync Status, Alerts, User Profile */}
-      <div className="flex items-center space-x-4">
+      <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
         {/* Offline / Online Sync Indicator */}
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1">
           {isOnline ? (
-            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <div className="flex items-center space-x-1 sm:space-x-1.5 px-2 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <Wifi className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Online</span>
+              <span className="hidden md:inline">Online</span>
             </div>
           ) : (
-            <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-              <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+            <div className="flex items-center space-x-1 px-2 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
               <WifiOff className="w-3.5 h-3.5" />
-              <span>Offline Mode</span>
-              {syncPendingCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 bg-amber-200 rounded text-amber-900 font-mono">
-                  {syncPendingCount} queued
-                </span>
-              )}
+              <span className="hidden md:inline">Offline</span>
             </div>
           )}
 
@@ -126,22 +121,22 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
             onClick={triggerManualSync}
             disabled={!isOnline || isSyncing}
             title="Manual cloud sync"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
+            className="p-1 sm:p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-40"
           >
-            <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-sky-600' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${isSyncing ? 'animate-spin text-sky-600' : ''}`} />
           </button>
         </div>
 
-        {/* Notification Bell */}
+        {/* Notification Bell (Hidden on small mobile) */}
         <button 
           title="Notifications"
-          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors relative"
+          className="hidden sm:inline-flex p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors relative"
         >
           <Bell className="w-4 h-4" />
           <span className="absolute top-1 right-1 w-2 h-2 bg-sky-500 rounded-full"></span>
         </button>
 
-        <div className="h-6 w-px bg-slate-200"></div>
+        <div className="hidden sm:block h-6 w-px bg-slate-200"></div>
 
         {/* User Profile Dropdown */}
         <div className="relative">

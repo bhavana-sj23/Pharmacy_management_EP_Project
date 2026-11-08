@@ -93,15 +93,15 @@ export const SuppliersPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-xs">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <Truck className="w-6 h-6 text-emerald-600" />
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <Truck className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600" />
             Suppliers & Distributors
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
             Maintain wholesale pharma distributors, drug license registrations, and credit balances.
           </p>
         </div>

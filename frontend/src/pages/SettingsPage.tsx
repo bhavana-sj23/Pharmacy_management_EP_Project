@@ -117,12 +117,12 @@ export const SettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Store Settings &amp; Compliance</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Store Settings</h1>
+          <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
             Configure store legal identity, GSTIN, Drug Licences, and invoice print header/footer.
           </p>
         </div>

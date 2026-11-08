@@ -515,17 +515,16 @@ export const POSPage: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] gap-3 select-none">
+    <div className="flex flex-col min-h-[calc(100vh-5rem)] lg:h-[calc(100vh-5rem)] gap-2.5 sm:gap-3 select-none w-full min-w-0">
       {/* Top POS Action Toolbar */}
-      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="bg-white p-2 sm:p-3 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 w-full min-w-0">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
               POS
             </div>
             <div>
               <span className="font-bold text-slate-900 text-sm block">Billing Counter</span>
-              <span className="text-[10px] text-slate-500 font-mono">Quick Dispatch & DPCO Control</span>
             </div>
           </div>
 
@@ -541,20 +540,23 @@ export const POSPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Action Buttons: Smooth horizontal scroll pills on mobile, never wrapping into ugly tall boxes */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 w-full sm:w-auto">
           {/* Shift Status Button */}
           <button
             onClick={() => setShowRegisterModal(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold border transition whitespace-nowrap shrink-0 ${
               registerSession && registerSession.status === 'open'
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                 : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
             }`}
           >
             <Banknote className="w-3.5 h-3.5" />
-            {registerSession && registerSession.status === 'open'
-              ? `Shift Open (Cash: ₹${registerSession.cash_sales})`
-              : 'Open Cash Drawer (F10)'}
+            <span>
+              {registerSession && registerSession.status === 'open'
+                ? `Shift Open (₹${registerSession.cash_sales})`
+                : 'Cash Drawer'}
+            </span>
           </button>
 
           {/* Held Bills Button */}
@@ -563,10 +565,10 @@ export const POSPage: React.FC = () => {
               loadHeldBills();
               setShowHeldModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 transition"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap shrink-0"
           >
             <Clock className="w-3.5 h-3.5" />
-            Held Bills (F9)
+            <span>Held Bills</span>
           </button>
 
           {/* Sales Return Button */}
@@ -575,30 +577,30 @@ export const POSPage: React.FC = () => {
               setReturnMessage(null);
               setShowReturnModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 transition"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold border border-slate-200 transition whitespace-nowrap shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Sales Return
+            <span>Returns</span>
           </button>
 
           {/* Prescriptions Quick Access */}
           {hasPermission('rx:read') && (
             <Link
               to="/prescriptions"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition whitespace-nowrap shrink-0"
               title="Open Prescriptions (Rx) Register"
             >
               <FileText className="w-3.5 h-3.5 text-emerald-600" />
-              Prescriptions (Rx)
+              <span>Rx Register</span>
             </Link>
           )}
         </div>
       </div>
 
       {/* Main Grid: Left Cart (65%) & Right Summary/Search (35%) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 w-full min-w-0">
         {/* Left Side: Product Search + Cart Table (8 Cols) */}
-        <div className="lg:col-span-8 flex flex-col bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="w-full min-w-0 lg:col-span-8 flex flex-col bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
           {/* Product Search Bar */}
           <div className="p-3 border-b border-slate-200 relative bg-slate-50/50">
             <div className="relative">
@@ -788,7 +790,7 @@ export const POSPage: React.FC = () => {
         </div>
 
         {/* Right Side: Customer, Calculations & Checkout Button (4 Cols) */}
-        <div className="lg:col-span-4 flex flex-col bg-white rounded-xl border border-slate-200 shadow-xs p-4 justify-between space-y-4">
+        <div className="w-full min-w-0 lg:col-span-4 flex flex-col bg-white rounded-xl border border-slate-200 shadow-xs p-3 sm:p-4 justify-between space-y-3 sm:space-y-4">
           <div className="space-y-4">
             {/* Customer Details Section */}
             <div className="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">

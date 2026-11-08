@@ -202,15 +202,15 @@ export const CustomersPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <UserCheck className="h-7 w-7 text-emerald-600 dark:text-emerald-400" />
-            Patients & Doctor Directory
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <UserCheck className="h-6 w-6 sm:h-7 sm:w-7 text-emerald-600 dark:text-emerald-400" />
+            Patients & Doctors
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="hidden sm:block text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Manage customer health profiles, known allergies, chronic conditions, and credit (udhaar) accounts.
           </p>
         </div>

@@ -45,15 +45,15 @@ export const ControlledDrugsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 print:m-0 print:p-0">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0 print:m-0 print:p-0">
       {/* Header - Hidden in Print */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 print:hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <ShieldCheck className="h-7 w-7 text-rose-600 dark:text-rose-400" />
-            Controlled Drugs Statutory Register
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <ShieldCheck className="h-6 w-6 sm:h-7 sm:w-7 text-rose-600 dark:text-rose-400" />
+            Controlled Drugs Register
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="hidden sm:block text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Mandatory Schedule H, H1 & X dispensing record complying with Drugs & Cosmetics Rules 1945.
           </p>
         </div>

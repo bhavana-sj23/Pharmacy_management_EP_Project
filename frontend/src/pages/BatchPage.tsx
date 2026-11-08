@@ -76,14 +76,14 @@ export const BatchPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Header */}
-      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
-        <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-          <Clock className="w-6 h-6 text-amber-600" />
-          Expiry Tracking & Batch Management
+      <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-xs">
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <Clock className="w-5 h-5 sm:w-6 sm:h-6 text-amber-600" />
+          Expiry Tracking & Batches
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
           Monitor near-expiry buckets (30/60/90 days), quarantine expired stock, and execute physical adjustments.
         </p>
       </div>

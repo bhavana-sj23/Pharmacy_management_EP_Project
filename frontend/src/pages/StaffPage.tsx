@@ -26,11 +26,11 @@ export const StaffPage: React.FC = () => {
   }, []);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Staff &amp; Role-Based Access Control</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Staff & Roles</h1>
+          <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
             Manage pharmacy personnel, role assignments, counter permissions, and branch scoping.
           </p>
         </div>

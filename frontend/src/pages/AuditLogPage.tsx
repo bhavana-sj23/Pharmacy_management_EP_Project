@@ -40,12 +40,12 @@ export const AuditLogPage: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Audit Logs &amp; Security Trail</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">Audit Logs</h1>
+          <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
             Immutable regulatory record of staff logins, bill modifications, stock adjustments, and configuration changes.
           </p>
         </div>

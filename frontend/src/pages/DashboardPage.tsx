@@ -58,16 +58,16 @@ export const DashboardPage: React.FC = () => {
   }, [hasPermission]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Top 3D Interactive Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/80 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-emerald-500/20">
+      <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/80 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white shadow-xl border border-emerald-500/20">
         {/* Glow ambient background circles */}
         <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
           {/* Left Column: Branding, Title & Quick Launch */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-3 sm:space-y-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-500/30 font-mono">
                 <Store className="w-3.5 h-3.5" />
@@ -80,12 +80,12 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             <div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-emerald-200 bg-clip-text text-transparent">
-                Shree Vinayaka Medicals &amp; General Store
+              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-emerald-200 bg-clip-text text-transparent">
+                Shree Vinayaka Medicals
               </h1>
-              <p className="text-slate-300 text-sm mt-2 max-w-xl leading-relaxed">
+              <p className="text-slate-300 text-xs sm:text-sm mt-1 sm:mt-2 max-w-xl leading-relaxed">
                 Welcome back, <strong className="text-white font-semibold">{user?.full_name}</strong> ({user?.role?.display_name}). 
-                Live inventory, FEFO batch allocation, and sales tax invoicing are active for this counter.
+                <span className="hidden sm:inline"> Live inventory, FEFO batch allocation, and sales tax invoicing are active for this counter.</span>
               </p>
             </div>
 

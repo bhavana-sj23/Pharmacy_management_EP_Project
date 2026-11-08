@@ -44,7 +44,7 @@ export const InventoryPage: React.FC = () => {
       const res = await inventoryApi.listProducts({
         query: searchQuery,
         is_medicine: is_med,
-        per_page: 100,
+        per_page: 50,
       });
       setProducts(res.items);
     } catch (err) {
@@ -214,8 +214,11 @@ export const InventoryPage: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-slate-400">
-                    Loading inventory catalog...
+                  <td colSpan={6} className="text-center py-12 text-slate-400">
+                    <div className="flex flex-col items-center justify-center space-y-2">
+                      <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                      <span className="text-xs font-medium text-slate-500">Loading inventory catalog...</span>
+                    </div>
                   </td>
                 </tr>
               ) : products.length === 0 ? (

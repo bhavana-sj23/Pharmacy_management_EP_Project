@@ -39,11 +39,18 @@ class ProductService:
     def search(cls, org_id: str, query: str, is_medicine: Optional[bool] = None, limit: int = 20, branch_id: Optional[str] = None) -> List[Dict[str, Any]]:
         repo = ProductRepository(organization_id=org_id)
         results = repo.search(query=query, limit=limit, is_medicine=is_medicine)
-        enriched = []
         batch_repo = BatchRepository(organization_id=org_id, branch_id=branch_id)
+        stock_map = batch_repo.get_bulk_stock_for_products([p.id for p in results])
+        enriched = []
         for p in results:
             d = p.to_dict()
-            d["stock"] = batch_repo.get_stock_for_product(p.id)
+            d["stock"] = stock_map.get(p.id, {
+                "total_qty": 0,
+                "available_qty": 0,
+                "near_expiry_qty": 0,
+                "expired_qty": 0,
+                "batches": [],
+            })
             enriched.append(d)
         return enriched
 
@@ -168,11 +175,18 @@ class ProductService:
         if is_active is not None:
             filters["is_active"] = is_active
         items, total = repo.list(filters=filters, page=page, per_page=per_page, order_by=Product.name.asc())
-        enriched = []
         batch_repo = BatchRepository(organization_id=org_id, branch_id=branch_id)
+        stock_map = batch_repo.get_bulk_stock_for_products([p.id for p in items])
+        enriched = []
         for p in items:
             d = p.to_dict()
-            d["stock"] = batch_repo.get_stock_for_product(p.id)
+            d["stock"] = stock_map.get(p.id, {
+                "total_qty": 0,
+                "available_qty": 0,
+                "near_expiry_qty": 0,
+                "expired_qty": 0,
+                "batches": [],
+            })
             enriched.append(d)
         return {
             "items": enriched,

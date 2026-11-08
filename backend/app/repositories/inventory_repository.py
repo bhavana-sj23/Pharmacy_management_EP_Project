@@ -139,3 +139,39 @@ class BatchRepository(BaseRepository[Batch]):
             "batches": [b.to_dict() for b in batches],
         }
 
+    def get_bulk_stock_for_products(self, product_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+        """Get consolidated stock summary for multiple products in a single SQL query."""
+        stock_map: Dict[str, Dict[str, Any]] = {}
+        if not product_ids:
+            return stock_map
+
+        for pid in product_ids:
+            stock_map[pid] = {
+                "total_qty": 0,
+                "available_qty": 0,
+                "near_expiry_qty": 0,
+                "expired_qty": 0,
+                "batches": [],
+            }
+
+        today = date.today()
+        near_cutoff = today + timedelta(days=90)
+
+        batches = self._apply_scope(self.model.query).filter(
+            Batch.product_id.in_(product_ids),
+            Batch.is_blocked == False,
+        ).order_by(Batch.expiry_date.asc().nullslast()).all()
+
+        for b in batches:
+            s = stock_map.get(b.product_id)
+            if s is not None:
+                s["total_qty"] += b.quantity
+                s["available_qty"] += b.available_qty
+                if b.expiry_date and b.expiry_date <= near_cutoff:
+                    s["near_expiry_qty"] += b.quantity
+                if b.expiry_date and b.expiry_date < today:
+                    s["expired_qty"] += b.quantity
+                s["batches"].append(b.to_dict())
+
+        return stock_map
+

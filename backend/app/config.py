@@ -35,8 +35,12 @@ class BaseConfig:
     SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
     SUPABASE_STORAGE_BUCKET = os.getenv("SUPABASE_STORAGE_BUCKET", "prescriptions-private")
 
-    # CORS
-    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000").split(",")
+    # CORS: Allow all origins by default (e.g. Vercel deployment, localhost, mobile LAN IP) unless specifically restricted
+    raw_cors = os.getenv("CORS_ORIGINS", "*")
+    if raw_cors == "*" or not raw_cors.strip():
+        CORS_ORIGINS = "*"
+    else:
+        CORS_ORIGINS = [o.strip() for o in raw_cors.split(",") if o.strip()]
 
 
 class DevelopmentConfig(BaseConfig):

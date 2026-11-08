@@ -104,6 +104,7 @@ def seed_database(app=None):
                 "permissions": [
                     "pos:read", "pos:bill:create",
                     "inventory:read",
+                    "rx:read",
                     "customers:read", "customers:write",
                     "ledger:read",
                 ],

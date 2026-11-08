@@ -20,6 +20,7 @@ import { CustomersPage } from './pages/CustomersPage';
 import { LedgerPage } from './pages/LedgerPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { TransfersPage } from './pages/TransfersPage';
+import { PublicInvoicePage } from './pages/PublicInvoicePage';
 
 export function App() {
   return (
@@ -29,6 +30,9 @@ export function App() {
           <Routes>
             {/* Public Login Route */}
             <Route path="/login" element={<LoginPage />} />
+
+            {/* Public E-Invoice Route (Scannable QR Download) */}
+            <Route path="/invoice/:id" element={<PublicInvoicePage />} />
 
             {/* Protected Application Routes */}
             <Route

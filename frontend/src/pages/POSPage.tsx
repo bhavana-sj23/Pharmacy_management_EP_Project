@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
+import { useAuth } from '../context/AuthContext';
 import {
   Search,
   ShoppingCart,
   Trash2,
   Plus,
   Minus,
-  CreditCard,
   Banknote,
   QrCode,
   FileText,
@@ -30,6 +32,8 @@ interface CartItem {
 }
 
 export const POSPage: React.FC = () => {
+  const { hasPermission } = useAuth();
+
   // Cart state
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,6 +48,7 @@ export const POSPage: React.FC = () => {
   const [customerName, setCustomerName] = useState('Walk-in Customer');
   const [customerPhone, setCustomerPhone] = useState('');
   const [doctorName, setDoctorName] = useState('');
+  const [showDoctorField, setShowDoctorField] = useState(false);
 
   // Cash Register State
   const [registerSession, setRegisterSession] = useState<CashRegisterSession | null>(null);
@@ -54,7 +59,7 @@ export const POSPage: React.FC = () => {
 
   // Checkout Modal State
   const [showCheckoutModal, setShowCheckoutModal] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<'cash' | 'upi' | 'card' | 'credit'>('cash');
+  const [paymentMode, setPaymentMode] = useState<'cash' | 'credit'>('cash');
   const [tenderedAmount, setTenderedAmount] = useState<string>('');
   const [checkoutError, setCheckoutError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -62,6 +67,11 @@ export const POSPage: React.FC = () => {
   // Completed Invoice / Print Modal State
   const [completedInvoice, setCompletedInvoice] = useState<SalesInvoice | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [qrInvoiceUrl, setQrInvoiceUrl] = useState<string>('');
+  const [lanIp, setLanIp] = useState<string>('');
+  const [customHost, setCustomHost] = useState<string>('');
+  const [editingHost, setEditingHost] = useState<boolean>(false);
   const [storeSettings, setStoreSettings] = useState<Record<string, string>>({});
 
   // Held Bills Modal State
@@ -84,6 +94,12 @@ export const POSPage: React.FC = () => {
 
     orgApi.getSettings()
       .then((res) => setStoreSettings(res.settings || {}))
+      .catch(console.error);
+
+    posApi.getNetworkHost()
+      .then((res) => {
+        if (res.lan_ip) setLanIp(res.lan_ip);
+      })
       .catch(console.error);
   }, []);
 
@@ -257,6 +273,7 @@ export const POSPage: React.FC = () => {
     setCustomerName('Walk-in Customer');
     setCustomerPhone('');
     setDoctorName('');
+    setShowDoctorField(false);
     setBillDiscountAmount('0.00');
   };
 
@@ -300,6 +317,29 @@ export const POSPage: React.FC = () => {
   );
 
   // Checkout Execution
+  const generateInvoiceQR = async (invoiceId: string, overrideHost?: string) => {
+    let hostToUse = overrideHost || customHost;
+    if (!hostToUse) {
+      if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && lanIp && lanIp !== '127.0.0.1') {
+        hostToUse = `${lanIp}:${window.location.port || '5173'}`;
+      } else {
+        hostToUse = window.location.host;
+      }
+    }
+    const invoiceUrl = `${window.location.protocol}//${hostToUse}/invoice/${invoiceId}`;
+    setQrInvoiceUrl(invoiceUrl);
+    try {
+      const qr = await QRCode.toDataURL(invoiceUrl, {
+        width: 180,
+        margin: 1,
+        color: { dark: '#064e3b', light: '#ffffff' },
+      });
+      setQrDataUrl(qr);
+    } catch (qrErr) {
+      console.error('Failed to generate invoice QR code', qrErr);
+    }
+  };
+
   const handleCompleteCheckout = async () => {
     setCheckoutError('');
     if (cart.length === 0) {
@@ -338,6 +378,9 @@ export const POSPage: React.FC = () => {
       setShowCheckoutModal(false);
       setShowInvoiceModal(true);
       clearCart();
+
+      // Generate Invoice QR Code for Customer Mobile Download (using Wi-Fi LAN IP)
+      generateInvoiceQR(res.invoice.id);
 
       // Refresh cash register balance
       posApi.getCurrentRegister().then((r) => setRegisterSession(r.session)).catch(console.error);
@@ -537,6 +580,18 @@ export const POSPage: React.FC = () => {
             <RotateCcw className="w-3.5 h-3.5" />
             Sales Return
           </button>
+
+          {/* Prescriptions Quick Access */}
+          {hasPermission('rx:read') && (
+            <Link
+              to="/prescriptions"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg text-xs font-semibold border border-emerald-200 transition"
+              title="Open Prescriptions (Rx) Register"
+            >
+              <FileText className="w-3.5 h-3.5 text-emerald-600" />
+              Prescriptions (Rx)
+            </Link>
+          )}
         </div>
       </div>
 
@@ -738,19 +793,19 @@ export const POSPage: React.FC = () => {
             {/* Customer Details Section */}
             <div className="space-y-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
               <span className="font-bold text-slate-800 uppercase tracking-wider text-[10px] block">
-                Customer & Prescription
+                Customer Details
               </span>
-              <div>
-                <label className="text-[11px] text-slate-500 font-medium block mb-0.5">Customer Name</label>
-                <input
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Walk-in Customer"
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-medium text-xs focus:outline-hidden"
-                />
-              </div>
               <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] text-slate-500 font-medium block mb-0.5">Customer Name</label>
+                  <input
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Walk-in Customer"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-medium text-xs focus:outline-hidden"
+                  />
+                </div>
                 <div>
                   <label className="text-[11px] text-slate-500 font-medium block mb-0.5">Phone Number</label>
                   <input
@@ -761,21 +816,76 @@ export const POSPage: React.FC = () => {
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] text-slate-500 font-medium block mb-0.5">
-                    Attending Doctor {hasScheduleDrugs && <span className="text-rose-500">*</span>}
-                  </label>
+              </div>
+
+              {/* Prescription & Doctor Details: ONLY shown when prescription drugs are in cart OR manually added */}
+              {hasScheduleDrugs ? (
+                <div className="pt-2 border-t border-amber-200/60 bg-amber-50/60 -mx-3 -mb-2.5 p-2.5 rounded-b-xl space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-900 text-[11px] flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-amber-700" />
+                      Prescription Required (Schedule H/H1/X)
+                    </span>
+                    {hasPermission('rx:read') && (
+                      <Link
+                        to="/prescriptions"
+                        className="text-[10px] text-emerald-700 hover:text-emerald-900 font-semibold underline flex items-center gap-0.5"
+                      >
+                        View Rx →
+                      </Link>
+                    )}
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-amber-800 font-medium block mb-0.5">
+                      Attending Doctor <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={doctorName}
+                      onChange={(e) => setDoctorName(e.target.value)}
+                      placeholder="e.g. Dr. K. Sharma, MBBS"
+                      className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs ${
+                        !doctorName.trim() ? 'border-rose-400 bg-rose-50' : 'border-amber-300'
+                      }`}
+                    />
+                  </div>
+                </div>
+              ) : showDoctorField ? (
+                <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] text-slate-500 font-medium block">
+                      Attending Doctor (Optional)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDoctorField(false);
+                        setDoctorName('');
+                      }}
+                      className="text-[10px] text-slate-400 hover:text-slate-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
                   <input
                     type="text"
                     value={doctorName}
                     onChange={(e) => setDoctorName(e.target.value)}
-                    placeholder="Dr. Sharma"
-                    className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs ${
-                      hasScheduleDrugs && !doctorName.trim() ? 'border-rose-400 bg-rose-50' : 'border-slate-200'
-                    }`}
+                    placeholder="e.g. Dr. Sharma"
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
                   />
                 </div>
-              </div>
+              ) : (
+                <div className="pt-0.5 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowDoctorField(true)}
+                    className="text-[10px] text-slate-400 hover:text-emerald-600 font-medium flex items-center gap-1"
+                  >
+                    + Add Doctor / Rx Note
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Calculations Breakdown */}
@@ -883,55 +993,31 @@ export const POSPage: React.FC = () => {
               <span className="text-2xl font-extrabold">₹{grandTotal.toFixed(2)}</span>
             </div>
 
-            {/* Payment Mode Selector */}
-            <div className="grid grid-cols-4 gap-2">
+            {/* Payment Mode Selector: Cash or Udhaar / Credit */}
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setPaymentMode('cash')}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
+                className={`p-3.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
                   paymentMode === 'cash'
                     ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <Banknote className="w-4 h-4" />
-                Cash
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMode('upi')}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
-                  paymentMode === 'upi'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <QrCode className="w-4 h-4" />
-                UPI / QR
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentMode('card')}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
-                  paymentMode === 'card'
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <CreditCard className="w-4 h-4" />
-                Card
+                <Banknote className="w-5 h-5 text-emerald-600" />
+                <span>Cash Payment</span>
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentMode('credit')}
-                className={`p-3 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
+                className={`p-3.5 rounded-xl border flex flex-col items-center justify-center gap-1.5 text-xs font-bold transition ${
                   paymentMode === 'credit'
                     ? 'bg-amber-50 border-amber-500 text-amber-800 ring-2 ring-amber-500/20'
                     : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <FileText className="w-4 h-4" />
-                Udhaar / Credit
+                <FileText className="w-5 h-5 text-amber-600" />
+                <span>Udhaar / Store Credit</span>
               </button>
             </div>
 
@@ -966,14 +1052,6 @@ export const POSPage: React.FC = () => {
                     <span className="text-sm font-mono">₹{(parseFloat(tenderedAmount) - grandTotal).toFixed(2)}</span>
                   </div>
                 )}
-              </div>
-            )}
-
-            {paymentMode === 'upi' && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-2">
-                <QrCode className="w-16 h-16 text-emerald-600 mx-auto" />
-                <p className="font-semibold text-emerald-900 text-xs">Scan & Pay via any UPI App</p>
-                <p className="text-[11px] text-emerald-700 font-mono">BHIM • Google Pay • PhonePe • Paytm</p>
               </div>
             )}
 
@@ -1086,11 +1164,108 @@ export const POSPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Customer QR Code to Download E-Bill */}
+              {qrDataUrl && (
+                <div className="text-center pt-2 border-t border-dashed border-slate-300 space-y-1">
+                  <p className="font-bold text-[9px] uppercase tracking-wider text-slate-800">
+                    Scan to Download E-Invoice
+                  </p>
+                  <img src={qrDataUrl} alt="E-Invoice QR Code" className="w-20 h-20 mx-auto" />
+                  <p className="text-[8px] text-slate-500 font-mono">Scan via Mobile Camera / Google Lens</p>
+                </div>
+              )}
+
               {/* Footer Statutory Notice */}
               <div className="text-center text-[9px] text-slate-500 pt-2 border-t border-dashed border-slate-300">
                 <p>Goods once sold cannot be returned without original cash memo.</p>
                 <p className="font-semibold text-slate-700 mt-0.5">Thank you for visiting Shree Vinayaka Medicals!</p>
               </div>
+            </div>
+
+            {/* Scan QR to Download E-Invoice Card */}
+            <div className="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2.5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="font-bold text-xs text-emerald-950 flex items-center gap-1.5">
+                    <QrCode className="w-4 h-4 text-emerald-600" />
+                    Scan QR Code to Download E-Invoice
+                  </div>
+                  <p className="text-[11px] text-emerald-800 leading-tight">
+                    Scan with any phone camera or Google Lens. Mobile phone must be on the store Wi-Fi network.
+                  </p>
+                  <div className="pt-1 flex flex-wrap items-center gap-2">
+                    <a
+                      href={`/api/v1/pos/public/invoices/${completedInvoice.id}/pdf`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 underline"
+                    >
+                      📥 Download PDF Directly
+                    </a>
+                    <span className="text-slate-300">•</span>
+                    <a
+                      href={qrInvoiceUrl || `/invoice/${completedInvoice.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                    >
+                      Open Web E-Bill
+                    </a>
+                  </div>
+                </div>
+
+                {qrDataUrl && (
+                  <div className="p-1.5 bg-white border border-emerald-200 rounded-lg shadow-xs shrink-0 text-center">
+                    <img src={qrDataUrl} alt="Invoice QR" className="w-24 h-24 mx-auto" />
+                    <span className="text-[9px] font-mono font-bold text-emerald-800 block mt-0.5">SCAN TO GET PDF</span>
+                  </div>
+                )}
+              </div>
+
+              {/* QR Link & Network Address Info */}
+              <div className="pt-2 border-t border-emerald-200/60 flex flex-wrap items-center justify-between text-[10px] text-slate-500 gap-2">
+                <div className="truncate font-mono">
+                  <span className="text-emerald-800 font-semibold">QR Link: </span>
+                  <span className="text-slate-700 select-all">{qrInvoiceUrl}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingHost(!editingHost)}
+                  className="text-emerald-700 hover:text-emerald-900 font-medium underline"
+                >
+                  {editingHost ? 'Close' : 'Change Wi-Fi IP / Domain'}
+                </button>
+              </div>
+
+              {editingHost && (
+                <div className="p-2.5 bg-white rounded-lg border border-emerald-200 space-y-2 text-xs">
+                  <label className="text-[11px] text-slate-600 font-medium block">
+                    Custom Store IP or Domain for QR Code:
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={customHost}
+                      onChange={(e) => setCustomHost(e.target.value)}
+                      placeholder={lanIp ? `${lanIp}:5173` : 'e.g. 192.168.1.100:5173 or mypharmacy.com'}
+                      className="flex-1 px-2.5 py-1 text-xs border border-slate-300 rounded-md font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        generateInvoiceQR(completedInvoice.id, customHost);
+                        setEditingHost(false);
+                      }}
+                      className="px-3 py-1 bg-emerald-600 text-white rounded-md text-xs font-bold hover:bg-emerald-700"
+                    >
+                      Update QR
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Detected LAN IP: <span className="font-mono font-bold text-slate-600">{lanIp || '10.201.169.207'}</span>. Ensure your mobile phone is connected to the same Wi-Fi.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-between items-center pt-2">

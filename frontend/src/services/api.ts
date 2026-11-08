@@ -236,6 +236,9 @@ export const purchaseApi = {
 
 // --- Phase 3: POS & Billing ---
 export const posApi = {
+  getNetworkHost: () =>
+    api.get<{ lan_ip: string; default_port: number }>('/api/v1/pos/network-host'),
+
   checkout: (data: {
     customer_name?: string;
     customer_phone?: string;

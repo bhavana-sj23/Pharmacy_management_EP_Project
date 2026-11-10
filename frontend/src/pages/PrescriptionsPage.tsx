@@ -10,6 +10,8 @@ import {
   Stethoscope,
   Trash2,
   ShieldAlert,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { prescriptionsApi, customersApi, inventoryApi } from '../services/api';
 import type { Prescription, Customer, Doctor, Product, SafetyWarning } from '../types';
@@ -29,6 +31,13 @@ export const PrescriptionsPage: React.FC = () => {
   // Form State
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
+  const [patientMode, setPatientMode] = useState<'existing' | 'new'>('existing');
+  const [newPatientName, setNewPatientName] = useState('');
+  const [newPatientPhone, setNewPatientPhone] = useState('');
+  const [newPatientAllergies, setNewPatientAllergies] = useState('');
+  const [doctorMode, setDoctorMode] = useState<'existing' | 'new'>('existing');
+  const [newDoctorName, setNewDoctorName] = useState('');
+  const [newDoctorReg, setNewDoctorReg] = useState('');
   const [rxDate, setRxDate] = useState(new Date().toISOString().split('T')[0]);
   const [validityDate, setValidityDate] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
@@ -114,8 +123,35 @@ export const PrescriptionsPage: React.FC = () => {
 
   // Run Drug-Allergy Safety Check
   const runSafetyCheck = async () => {
-    if (!selectedCustomerId) {
-      alert('Please select a patient first to check for allergies.');
+    let custId = selectedCustomerId;
+    if (patientMode === 'new') {
+      if (!newPatientAllergies.trim()) {
+        alert('No drug allergies specified for this new patient.');
+        return;
+      }
+      const allergyLower = newPatientAllergies.toLowerCase();
+      const matchedAllergies = rxItems.filter(
+        (it) => it.medicine_name && allergyLower.includes(it.medicine_name.toLowerCase())
+      );
+      if (matchedAllergies.length > 0) {
+        setSafetyWarnings(
+          matchedAllergies.map((m) => ({
+            product_id: m.product_id || '',
+            product_name: m.medicine_name,
+            severity: 'CRITICAL' as const,
+            allergy_detected: newPatientAllergies,
+            message: `New Patient has documented allergy to '${newPatientAllergies}' which conflicts with prescribed '${m.medicine_name}'!`,
+          }))
+        );
+        return;
+      } else {
+        alert(`✅ Checked: No direct conflict found between allergies ('${newPatientAllergies}') and prescribed medicines.`);
+        return;
+      }
+    }
+
+    if (!custId) {
+      alert('Please select or enter patient details first to check for allergies.');
       return;
     }
     const productIds = rxItems
@@ -129,7 +165,7 @@ export const PrescriptionsPage: React.FC = () => {
 
     setCheckingSafety(true);
     try {
-      const res = await prescriptionsApi.checkSafety(selectedCustomerId, productIds);
+      const res = await prescriptionsApi.checkSafety(custId, productIds);
       setSafetyWarnings(res.warnings);
       if (res.warnings.length === 0) {
         alert('✅ No documented drug allergies found for this patient.');
@@ -143,10 +179,6 @@ export const PrescriptionsPage: React.FC = () => {
 
   const handleCreatePrescription = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCustomerId) {
-      setFormError('Patient is required.');
-      return;
-    }
     if (rxItems.some((it) => !it.medicine_name.trim())) {
       setFormError('All items must have a medicine name.');
       return;
@@ -154,10 +186,57 @@ export const PrescriptionsPage: React.FC = () => {
 
     setSubmitting(true);
     setFormError('');
+
     try {
+      let finalCustomerId = selectedCustomerId;
+
+      // Handle New Patient Creation
+      if (patientMode === 'new') {
+        if (!newPatientName.trim() || !newPatientPhone.trim()) {
+          setFormError('New patient name and mobile number are required.');
+          setSubmitting(false);
+          return;
+        }
+
+        // Check if customer with phone already exists locally
+        const existingCust = customers.find(
+          (c) => c.phone.replace(/\D/g, '') === newPatientPhone.replace(/\D/g, '')
+        );
+
+        if (existingCust) {
+          finalCustomerId = existingCust.id;
+        } else {
+          const custRes = await customersApi.createCustomer({
+            name: newPatientName.trim(),
+            phone: newPatientPhone.trim(),
+            allergies: newPatientAllergies.trim() || undefined,
+          });
+          finalCustomerId = custRes.customer.id;
+          setCustomers((prev) => [custRes.customer, ...prev]);
+        }
+      } else {
+        if (!finalCustomerId) {
+          setFormError('Please select a patient from the list.');
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      let finalDoctorId = selectedDoctorId;
+
+      // Handle New Doctor Creation
+      if (doctorMode === 'new' && newDoctorName.trim()) {
+        const docRes = await customersApi.createDoctor({
+          name: newDoctorName.trim(),
+          reg_number: newDoctorReg.trim() || undefined,
+        });
+        finalDoctorId = docRes.doctor.id;
+        setDoctors((prev) => [docRes.doctor, ...prev]);
+      }
+
       await prescriptionsApi.createPrescription({
-        customer_id: selectedCustomerId,
-        doctor_id: selectedDoctorId || undefined,
+        customer_id: finalCustomerId,
+        doctor_id: finalDoctorId || undefined,
         rx_date: rxDate,
         validity_date: validityDate || undefined,
         diagnosis: diagnosis || undefined,
@@ -169,9 +248,22 @@ export const PrescriptionsPage: React.FC = () => {
 
       setShowAddModal(false);
       fetchPrescriptions();
+
       // Reset form
-      setRxItems([{ medicine_name: '', dosage: '', frequency: '1-0-1 (After Food)', duration: '5 days', instructions: '' }]);
+      setPatientMode('existing');
+      setSelectedCustomerId('');
+      setNewPatientName('');
+      setNewPatientPhone('');
+      setNewPatientAllergies('');
+      setDoctorMode('existing');
+      setSelectedDoctorId('');
+      setNewDoctorName('');
+      setNewDoctorReg('');
+      setRxItems([
+        { medicine_name: '', dosage: '', frequency: '1-0-1 (After Food)', duration: '5 days', instructions: '' },
+      ]);
       setDiagnosis('');
+      setNotes('');
       setSafetyWarnings([]);
     } catch (err: unknown) {
       setFormError((err as Error).message || 'Failed to record prescription.');
@@ -431,45 +523,134 @@ export const PrescriptionsPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                    Select Patient *
-                  </label>
-                  <select
-                    required
-                    value={selectedCustomerId}
-                    onChange={(e) => {
-                      setSelectedCustomerId(e.target.value);
-                      setSafetyWarnings([]);
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white"
-                  >
-                    <option value="">-- Choose Patient --</option>
-                    {customers.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.phone}) {c.allergies ? `⚠️ Allergies: ${c.allergies}` : ''}
-                      </option>
-                    ))}
-                  </select>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Patient Field / New Patient Form */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {patientMode === 'existing' ? 'Select Patient *' : 'New Patient Details *'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPatientMode(patientMode === 'existing' ? 'new' : 'existing');
+                        setFormError('');
+                      }}
+                      className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      {patientMode === 'existing' ? (
+                        <>
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>+ New Patient</span>
+                        </>
+                      ) : (
+                        <>
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Choose Existing</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {patientMode === 'existing' ? (
+                    <select
+                      value={selectedCustomerId}
+                      onChange={(e) => {
+                        setSelectedCustomerId(e.target.value);
+                        setSafetyWarnings([]);
+                      }}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">-- Choose Patient --</option>
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.phone}) {c.allergies ? `⚠️ Allergies: ${c.allergies}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="space-y-2 bg-emerald-50/60 dark:bg-emerald-950/20 p-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800/40">
+                      <input
+                        type="text"
+                        placeholder="Patient Full Name *"
+                        value={newPatientName}
+                        onChange={(e) => setNewPatientName(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <input
+                        type="tel"
+                        placeholder="Mobile / Phone Number *"
+                        value={newPatientPhone}
+                        onChange={(e) => setNewPatientPhone(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Known Allergies (e.g. Sulfa, Penicillin) [Optional]"
+                        value={newPatientAllergies}
+                        onChange={(e) => setNewPatientAllergies(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  )}
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                    Prescribing Doctor
-                  </label>
-                  <select
-                    value={selectedDoctorId}
-                    onChange={(e) => setSelectedDoctorId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white"
-                  >
-                    <option value="">-- Choose Doctor (Optional) --</option>
-                    {doctors.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} {d.reg_number ? `(${d.reg_number})` : ''}
-                      </option>
-                    ))}
-                  </select>
+                {/* Prescribing Doctor Field / New Doctor Form */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {doctorMode === 'existing' ? 'Prescribing Doctor' : 'New Doctor Details'}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setDoctorMode(doctorMode === 'existing' ? 'new' : 'existing')}
+                      className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      {doctorMode === 'existing' ? (
+                        <>
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ New Doctor</span>
+                        </>
+                      ) : (
+                        <>
+                          <Stethoscope className="w-3.5 h-3.5" />
+                          <span>Choose Existing</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {doctorMode === 'existing' ? (
+                    <select
+                      value={selectedDoctorId}
+                      onChange={(e) => setSelectedDoctorId(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">-- Choose Doctor (Optional) --</option>
+                      {doctors.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} {d.reg_number ? `(${d.reg_number})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div className="space-y-2 bg-slate-50 dark:bg-slate-900/40 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                      <input
+                        type="text"
+                        placeholder="Doctor Name (e.g. Dr. Rajesh Rao)"
+                        value={newDoctorName}
+                        onChange={(e) => setNewDoctorName(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Medical Council Reg # (e.g. KMC-12345)"
+                        value={newDoctorReg}
+                        onChange={(e) => setNewDoctorReg(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
 

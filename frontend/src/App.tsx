@@ -16,8 +16,6 @@ import { SuppliersPage } from './pages/SuppliersPage';
 import { PurchasesPage } from './pages/PurchasesPage';
 import { PrescriptionsPage } from './pages/PrescriptionsPage';
 import { ControlledDrugsPage } from './pages/ControlledDrugsPage';
-import { CustomersPage } from './pages/CustomersPage';
-import { LedgerPage } from './pages/LedgerPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { TransfersPage } from './pages/TransfersPage';
 import { PublicInvoicePage } from './pages/PublicInvoicePage';
@@ -122,26 +120,6 @@ export function App() {
                 element={
                   <ProtectedRoute requiredPermission="controlled_drugs:read">
                     <ControlledDrugsPage />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Customers & Patients */}
-              <Route
-                path="customers"
-                element={
-                  <ProtectedRoute requiredPermission="customers:read">
-                    <CustomersPage />
-                  </ProtectedRoute>
-                }
-              />
-
-              {/* Financial Ledgers & Cash Daybook */}
-              <Route
-                path="ledger"
-                element={
-                  <ProtectedRoute requiredPermission="ledger:read">
-                    <LedgerPage />
                   </ProtectedRoute>
                 }
               />

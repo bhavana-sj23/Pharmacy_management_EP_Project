@@ -5,10 +5,8 @@ import {
   LayoutDashboard, 
   ShoppingCart, 
   Package, 
-  Users, 
   Truck, 
   AlertTriangle, 
-  BookOpen, 
   BarChart3, 
   Settings, 
   Shield, 
@@ -122,18 +120,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
     {
       label: 'Finance & Accounts',
       items: [
-        {
-          title: 'Customers & Udhaar',
-          path: '/customers',
-          icon: Users,
-          permission: 'customers:read',
-        },
-        {
-          title: 'Ledgers & Accounts',
-          path: '/ledger',
-          icon: BookOpen,
-          permission: 'ledger:read',
-        },
         {
           title: 'Reports & Analytics',
           path: '/reports',

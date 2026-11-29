@@ -31,89 +31,85 @@ export const HomePage: React.FC = () => {
   const features = [
     {
       icon: Brain,
-      title: 'LightGBM Demand & Expiry AI',
-      badge: 'ML Powered',
+      title: 'Smart Demand & Expiry AI',
+      badge: 'AI Powered',
       description:
-        'Predicts daily medicine velocity, flags stockouts before they happen, simulates monsoon/winter surges, and estimates unsold expiry loss in ₹.',
+        'Predicts daily medicine sales, warns you before popular items run out, forecasts monsoon and winter demand, and estimates potential expiry loss in ₹.',
     },
     {
       icon: Layers,
-      title: 'FEFO Batch & Expiry Engine',
+      title: 'Earliest-Expiry-First Billing',
       badge: 'Zero Waste',
       description:
-        'Strict First-Expired-First-Out batch allocation at checkout with 30/60/90-day expiry buckets and instant quarantine controls.',
+        'Automatically sells older batches first at the counter, tracks 30, 60, and 90-day expiry windows, and helps quarantine expired stock.',
     },
     {
       icon: ShoppingCart,
-      title: 'High-Speed GST POS Terminal',
-      badge: 'DPCO Ready',
+      title: 'Fast GST Counter Billing',
+      badge: 'Retail Ready',
       description:
-        'Barcode scanning, MRP price-cap enforcement, CGST/SGST/IGST HSN invoicing, hold/resume bills, and scannable public QR e-invoices.',
+        'Quick barcode scanning, automatic MRP price protection, GST-ready tax invoices, hold/resume bills, and scannable QR digital receipts.',
     },
     {
       icon: ShieldCheck,
-      title: 'Schedule H, H1 & X Compliance',
-      badge: 'Statutory',
+      title: 'Prescription & Safety Checks',
+      badge: 'Compliant',
       description:
-        'Automated controlled-drug register, pharmacist Rx verification, patient allergy alerts, and immutable audit trail.',
+        'Digital Schedule H, H1 & X medicine register, pharmacist prescription verification, patient allergy alerts, and complete activity history.',
     },
     {
       icon: Truck,
-      title: 'Smart Inter-Branch Rebalancing',
+      title: 'Multi-Branch Stock Balancing',
       badge: 'Multi-Store',
       description:
-        'Matches near-expiry surplus batches in one branch with active demand in another and creates draft stock transfers in one click.',
+        'Spots slow-moving near-expiry stock in one branch and suggests moving it to another branch where customers are actively buying it.',
     },
     {
       icon: WifiOff,
-      title: 'Offline-Capable Architecture',
-      badge: 'Resilient',
+      title: 'Works Even Without Internet',
+      badge: 'Reliable',
       description:
-        'IndexedDB offline queue keeps counter billing running during internet drops and syncs automatically when connectivity returns.',
+        'Keep billing customers smoothly even if your internet drops. Bills are saved safely and synced automatically once you are back online.',
     },
   ];
 
   const roles = [
     {
       role: 'Store Owner',
-      scope: 'Full System Access',
-      detail: 'AI Co-Pilot, Auto-PO approvals, GST reports, multi-branch settings, and staff RBAC.',
-      accent: 'border-sky-200 bg-sky-50/50 text-sky-700',
+      scope: 'Full Store Control',
+      detail: 'AI insights, smart reorder approvals, GST reports, multi-branch settings, and staff access.',
+      accent: 'border-sky-200 bg-sky-50 text-sky-700',
     },
     {
       role: 'Branch Manager',
-      scope: 'Operations & Approvals',
-      detail: 'GRN posting, supplier purchase orders, inter-branch stock transfers, and batch audits.',
-      accent: 'border-indigo-200 bg-indigo-50/50 text-indigo-700',
+      scope: 'Store Operations',
+      detail: 'Stock receiving, supplier purchase orders, branch-to-branch transfers, and batch audits.',
+      accent: 'border-indigo-200 bg-indigo-50 text-indigo-700',
     },
     {
       role: 'Pharmacist',
-      scope: 'Rx & Dispensing',
-      detail: 'Prescription verification, drug allergy safety checks, and Schedule H/H1/X register.',
-      accent: 'border-emerald-200 bg-emerald-50/50 text-emerald-700',
+      scope: 'Prescriptions & Safety',
+      detail: 'Prescription verification, patient allergy safety checks, and controlled medicine records.',
+      accent: 'border-emerald-200 bg-emerald-50 text-emerald-700',
     },
     {
       role: 'Billing Cashier',
-      scope: 'Counter POS & Fast Bill',
-      detail: 'Rapid barcode checkout, cash/UPI/card split payments, returns, and shift register.',
-      accent: 'border-amber-200 bg-amber-50/50 text-amber-700',
+      scope: 'Counter Billing',
+      detail: 'Fast barcode checkout, cash, UPI & card payments, returns, and daily cash register closing.',
+      accent: 'border-amber-200 bg-amber-50 text-amber-700',
     },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-slate-900 selection:text-white">
-      {/* Subtle Grid Backdrop */}
-      <div
-        className="pointer-events-none fixed inset-0 -z-10 opacity-[0.45]"
-        style={{
-          backgroundImage:
-            'radial-gradient(#cbd5e1 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
-        }}
-      />
+    <div className="min-h-screen bg-gradient-to-b from-emerald-50/40 via-white to-sky-50/40 text-slate-900 selection:bg-emerald-600 selection:text-white">
+      {/* Subtle Soft Background Glows */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-40 left-1/2 h-96 w-[44rem] -translate-x-1/2 rounded-full bg-emerald-100/50 blur-3xl" />
+        <div className="absolute bottom-0 right-0 h-80 w-96 rounded-full bg-sky-100/50 blur-3xl" />
+      </div>
 
       {/* Sticky Top Navbar */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
+      <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs">
@@ -138,10 +134,10 @@ export const HomePage: React.FC = () => {
               Platform Preview
             </a>
             <a href="#features" className="hover:text-slate-900 transition-colors">
-              Capabilities
+              Features
             </a>
             <a href="#roles" className="hover:text-slate-900 transition-colors">
-              Demo Roles
+              Staff Roles
             </a>
           </nav>
 
@@ -162,25 +158,25 @@ export const HomePage: React.FC = () => {
         <div className="mx-auto max-w-3xl text-center">
           <Badge variant="emerald" className="mb-5 px-3 py-1">
             <Sparkles className="h-3.5 w-3.5" />
-            LightGBM AI Co-Pilot · DPCO &amp; FEFO Compliant
+            AI-Assisted Pharmacy Platform · GST &amp; Expiry Ready
           </Badge>
 
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]">
             Modern Pharmacy Operations,{' '}
-            <span className="bg-gradient-to-r from-slate-900 via-emerald-700 to-sky-700 bg-clip-text text-transparent">
-              Powered by Predictive AI
+            <span className="bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-700 bg-clip-text text-transparent">
+              Powered by Smart AI
             </span>
           </h1>
 
           <p className="mt-5 text-base text-slate-600 sm:text-lg leading-relaxed">
-            An end-to-end retail &amp; multi-branch pharmacy platform combining GST-ready FEFO billing,
-            Schedule H/H1/X compliance, and trained LightGBM models for automated stock replenishment
+            A complete retail &amp; multi-branch pharmacy system combining fast GST counter billing,
+            prescription safety checks, and intelligent AI tools for automated stock reordering
             and expiry loss prevention.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button size="lg" onClick={() => navigate('/login')}>
-              Sign In to Terminal
+              Sign In to Store
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button
@@ -190,27 +186,27 @@ export const HomePage: React.FC = () => {
                 document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
               }}
             >
-              Explore Live Architecture
+              See How It Works
             </Button>
           </div>
 
           {/* Trust / Compliance Strip */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
               Drugs &amp; Cosmetics Rules 1945
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              HSN &amp; GST Slab Billing
+              GST Tax &amp; QR Receipts
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              1-Click Auto-PO &amp; Branch Transfers
+              1-Click Smart Reorder &amp; Transfers
             </span>
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Offline-First POS
+              Works Offline
             </span>
           </div>
         </div>
@@ -219,13 +215,13 @@ export const HomePage: React.FC = () => {
       {/* Interactive Platform Preview (shadcn Tabs + Card) */}
       <section id="showcase" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
         <Card className="overflow-hidden border-slate-200/90 shadow-sm">
-          <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
               <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-              <span className="ml-2 text-xs font-mono text-slate-500">
-                shree-vinayaka-terminal · live-workspace
+              <span className="ml-2 text-xs font-medium text-slate-600">
+                Shree Vinayaka Medicals · Interactive Preview
               </span>
             </div>
 
@@ -233,9 +229,9 @@ export const HomePage: React.FC = () => {
             <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
               {(
                 [
-                  { id: 'ai', label: 'AI Co-Pilot' },
-                  { id: 'pos', label: 'FEFO POS' },
-                  { id: 'compliance', label: 'Expiry & Rebalance' },
+                  { id: 'ai', label: 'AI Assistant' },
+                  { id: 'pos', label: 'Counter Billing' },
+                  { id: 'compliance', label: 'Expiry & Transfers' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -258,18 +254,18 @@ export const HomePage: React.FC = () => {
             {activeTab === 'ai' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-5 space-y-3">
-                  <Badge variant="secondary">LightGBM Regressor + Classifier</Badge>
+                  <Badge variant="secondary">Smart Forecasting</Badge>
                   <h3 className="text-xl font-bold tracking-tight text-slate-900">
-                    Predictive Demand &amp; Seasonal Surge Co-Pilot
+                    Demand Alerts &amp; Seasonal Stock Planner
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Continuously computes 7/14/30-day sales velocity from POS invoices, forecasts
-                    stockout dates, simulates Monsoon &amp; Winter demand spikes, and creates draft
-                    supplier Purchase Orders in one click.
+                    Watches your daily store sales, alerts you before fast-moving medicines run out,
+                    estimates Monsoon &amp; Winter demand spikes, and prepares supplier purchase
+                    orders in one click.
                   </p>
                   <div className="pt-2">
                     <Button size="sm" onClick={() => navigate('/login')}>
-                      Try AI Co-Pilot in Demo
+                      Try AI Assistant in Demo
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -278,27 +274,27 @@ export const HomePage: React.FC = () => {
                 <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-rose-700">Stockout Alert</span>
-                      <Badge className="bg-rose-600 text-white text-[10px]">CRITICAL</Badge>
+                      <span className="text-xs font-semibold text-rose-700">Low Stock Alert</span>
+                      <Badge className="bg-rose-600 text-white text-[10px]">URGENT</Badge>
                     </div>
                     <p className="mt-2 font-semibold text-slate-900 text-sm">Dolo 650mg Tablet</p>
                     <p className="text-xs text-slate-600 mt-1">
-                      Stock: 18 units · Velocity: 9.2/day · Runs out in <strong>1.9d</strong>
+                      Stock: 18 units · Selling: 9/day · Runs out in <strong>2 days</strong>
                     </p>
                     <div className="mt-3 inline-flex items-center gap-1 rounded-md bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white">
                       <Zap className="h-3 w-3 text-amber-400" />
-                      1-Click Auto-PO (258 units)
+                      1-Click Reorder (258 units)
                     </div>
                   </div>
 
                   <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-sky-700">Monsoon Surge</span>
-                      <Badge variant="emerald" className="text-[10px]">+34.2%</Badge>
+                      <span className="text-xs font-semibold text-sky-700">Monsoon Forecast</span>
+                      <Badge variant="emerald" className="text-[10px]">+34% Demand</Badge>
                     </div>
                     <p className="mt-2 font-semibold text-slate-900 text-sm">Azithral 500mg Strip</p>
                     <p className="text-xs text-slate-600 mt-1">
-                      Baseline: 4.1/day → Monsoon: <strong>5.5/day</strong>
+                      Current: 4/day → Monsoon: <strong>5.5/day</strong>
                     </p>
                     <div className="mt-3 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-800">
                       <TrendingUp className="h-3 w-3 text-emerald-600" />
@@ -312,18 +308,18 @@ export const HomePage: React.FC = () => {
             {activeTab === 'pos' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
                 <div className="lg:col-span-5 space-y-3">
-                  <Badge variant="secondary">Counter Billing Engine</Badge>
+                  <Badge variant="secondary">Counter Billing</Badge>
                   <h3 className="text-xl font-bold tracking-tight text-slate-900">
-                    FEFO-Enforced POS &amp; GST E-Invoicing
+                    Fast Counter Billing &amp; GST Receipts
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Automatically picks the earliest-expiring valid batch, blocks expired stock,
-                    enforces DPCO MRP ceilings, and generates GST-compliant invoices with a public
-                    QR link for patients.
+                    Automatically picks the earliest-expiring valid batch, blocks expired medicines,
+                    protects MRP pricing, and generates GST invoices with a scannable QR receipt
+                    for customers.
                   </p>
                   <div className="pt-2">
                     <Button size="sm" onClick={() => navigate('/login')}>
-                      Open POS Terminal
+                      Open Billing Counter
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -331,9 +327,9 @@ export const HomePage: React.FC = () => {
 
                 <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
-                    { label: 'Batch Selection', value: 'Auto FEFO', sub: 'Earliest expiry first' },
-                    { label: 'Price Control', value: 'DPCO MRP Cap', sub: 'Prevents overcharging' },
-                    { label: 'Tax & Receipt', value: 'CGST + SGST', sub: 'QR public e-invoice' },
+                    { label: 'Batch Priority', value: 'Oldest First', sub: 'Reduces medicine waste' },
+                    { label: 'Price Protection', value: 'MRP Guard', sub: 'Prevents overbilling' },
+                    { label: 'Digital Receipt', value: 'GST + QR Bill', sub: 'Instant customer copy' },
                   ].map((stat) => (
                     <div key={stat.label} className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                       <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
@@ -352,12 +348,11 @@ export const HomePage: React.FC = () => {
                 <div className="lg:col-span-5 space-y-3">
                   <Badge variant="secondary">Expiry &amp; Multi-Branch</Badge>
                   <h3 className="text-xl font-bold tracking-tight text-slate-900">
-                    Expiry Loss Predictor &amp; Inter-Branch Transfers
+                    Expiry Loss Alerts &amp; Branch Transfers
                   </h3>
                   <p className="text-sm text-slate-600 leading-relaxed">
-                    Identifies batches likely to remain unsold before expiry, estimates ₹ loss at
-                    cost, and pairs surplus branches with high-demand branches for 1-click draft
-                    stock transfers.
+                    Finds batches that may go unsold before expiry, estimates potential ₹ loss,
+                    and matches surplus stock with another branch that needs it right away.
                   </p>
                   <div className="pt-2">
                     <Button size="sm" onClick={() => navigate('/login')}>
@@ -374,22 +369,22 @@ export const HomePage: React.FC = () => {
                       Expiry Risk Predictor
                     </div>
                     <p className="mt-2 text-sm font-semibold text-slate-900">
-                      Projects Unsold Units &amp; ₹ Loss
+                      Spot Unsold Stock Early
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      30 / 60 / 90-day buckets with Return-to-Vendor and Discount cues.
+                      30 / 60 / 90-day alerts with vendor return and clearance reminders.
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                       <Building2 className="h-4 w-4 text-emerald-600" />
-                      AI Stock Rebalancing
+                      Smart Stock Rebalancing
                     </div>
                     <p className="mt-2 text-sm font-semibold text-slate-900">
                       Main Branch → Branch 2
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      Transfers slow-moving stock to branches with active daily velocity.
+                      Moves slow-moving stock to branches where demand is high.
                     </p>
                   </div>
                 </div>
@@ -403,13 +398,13 @@ export const HomePage: React.FC = () => {
       <section id="features" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
         <div className="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <Badge variant="outline" className="mb-2">Core Platform</Badge>
+            <Badge variant="outline" className="mb-2">Everything Included</Badge>
             <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
               Built for Indian Retail Pharmacies
             </h2>
           </div>
-          <p className="text-sm text-slate-500 max-w-md">
-            Every module is connected — POS sales feed the LightGBM models, which drive Purchase Orders and inter-branch transfers.
+          <p className="text-sm text-slate-600 max-w-md">
+            Every part of your store works together — daily sales guide smart reorders, expiry alerts, and branch transfers.
           </p>
         </div>
 
@@ -417,10 +412,10 @@ export const HomePage: React.FC = () => {
           {features.map((feat) => {
             const Icon = feat.icon;
             return (
-              <Card key={feat.title} className="hover:border-slate-300 transition-colors">
+              <Card key={feat.title} className="hover:border-emerald-300/80 transition-colors">
                 <CardHeader className="pb-3">
                   <div className="flex items-center justify-between mb-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-900">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-emerald-200/80 bg-emerald-50/70 text-emerald-700">
                       <Icon className="h-4 w-4" />
                     </div>
                     <Badge variant="secondary">{feat.badge}</Badge>
@@ -436,30 +431,30 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* Role-Based Demo Access Section */}
+      {/* Role-Based Demo Access Section (Light, Clean Theme) */}
       <section id="roles" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-        <Card className="border-slate-200 bg-slate-950 text-white overflow-hidden">
+        <Card className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/80 overflow-hidden shadow-sm">
           <div className="p-6 sm:p-10">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-8">
               <div>
-                <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 mb-3">
+                <Badge variant="emerald" className="mb-3">
                   <Lock className="h-3 w-3" />
-                  Role-Based Access Control (RBAC)
+                  Staff Roles &amp; Permissions
                 </Badge>
-                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                   Test Any Role with 1-Click Demo Login
                 </h2>
-                <p className="mt-2 text-sm text-slate-400 max-w-xl">
-                  Switch seamlessly between Owner, Branch Manager, Pharmacist, and Billing Cashier
-                  on the login terminal to inspect permission-scoped workflows.
+                <p className="mt-2 text-sm text-slate-600 max-w-xl">
+                  Switch easily between Owner, Branch Manager, Pharmacist, and Billing Cashier
+                  on the login screen to explore how each team member uses the platform.
                 </p>
               </div>
               <Button
                 size="lg"
-                className="bg-white text-slate-950 hover:bg-slate-100 shrink-0"
+                className="shrink-0"
                 onClick={() => navigate('/login')}
               >
-                Go to Login Terminal
+                Go to Login Screen
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
@@ -469,7 +464,7 @@ export const HomePage: React.FC = () => {
                 <div
                   key={r.role}
                   onClick={() => navigate('/login')}
-                  className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 hover:border-slate-700 transition-colors cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-white p-4 hover:border-emerald-300 hover:shadow-xs transition-all cursor-pointer"
                 >
                   <span
                     className={cn(
@@ -479,8 +474,8 @@ export const HomePage: React.FC = () => {
                   >
                     {r.scope}
                   </span>
-                  <h3 className="mt-3 text-sm font-bold text-white">{r.role}</h3>
-                  <p className="mt-1 text-xs text-slate-400 leading-relaxed">{r.detail}</p>
+                  <h3 className="mt-3 text-sm font-bold text-slate-900">{r.role}</h3>
+                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">{r.detail}</p>
                 </div>
               ))}
             </div>
@@ -489,7 +484,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-slate-200 bg-white/90">
         <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-4 py-8 sm:px-6 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-4 w-4 text-slate-400" />

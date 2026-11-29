@@ -1,9 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { OfflineProvider } from './context/OfflineContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 
+import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { POSPage } from './pages/POSPage';
@@ -20,30 +21,49 @@ import { ReportsPage } from './pages/ReportsPage';
 import { TransfersPage } from './pages/TransfersPage';
 import { PublicInvoicePage } from './pages/PublicInvoicePage';
 
+function RootGate() {
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="text-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-4 border-sky-600 border-t-transparent mx-auto"></div>
+          <p className="mt-4 text-sm font-medium text-slate-600">Loading Shree Vinayaka Medicals...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return isAuthenticated ? <AppLayout /> : <HomePage />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <OfflineProvider>
           <Routes>
-            {/* Public Login Route */}
+            {/* Public Home & Login Routes */}
+            <Route path="/home" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
 
             {/* Public E-Invoice Route (Scannable QR Download) */}
             <Route path="/invoice/:id" element={<PublicInvoicePage />} />
 
+            {/* Root Route: Public HomePage when logged out, Dashboard when logged in */}
+            <Route path="/" element={<RootGate />}>
+              <Route index element={<DashboardPage />} />
+            </Route>
+
             {/* Protected Application Routes */}
             <Route
-              path="/"
               element={
                 <ProtectedRoute>
                   <AppLayout />
                 </ProtectedRoute>
               }
             >
-              {/* Dashboard */}
-              <Route index element={<DashboardPage />} />
-
               {/* POS Terminal */}
               <Route
                 path="pos"

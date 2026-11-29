@@ -1,0 +1,45 @@
+{
+  "regressor_features": [
+    "product_code",
+    "price_inr",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "is_monsoon",
+    "is_winter",
+    "sales_lag_7",
+    "sales_lag_14",
+    "rolling_mean_7",
+    "rolling_mean_30"
+  ],
+  "classifier_features": [
+    "product_code",
+    "price_inr",
+    "day_of_week",
+    "month",
+    "is_weekend",
+    "is_monsoon",
+    "is_winter",
+    "sales_lag_7",
+    "sales_lag_14",
+    "rolling_mean_7",
+    "rolling_mean_30",
+    "current_stock",
+    "days_to_expiry"
+  ],
+  "regressor_metrics": {
+    "mae": 2.137,
+    "rmse": 3.453,
+    "r2": 0.805,
+    "within_2_units_acc_pct": 66.6
+  },
+  "classifier_metrics": {
+    "test_accuracy_pct": 99.39,
+    "classes": [
+      "Healthy (0)",
+      "Warning (1)",
+      "Critical Risk (2)"
+    ]
+  },
+  "trained_at": "2026-11-29T14:23:54.121148"
+}

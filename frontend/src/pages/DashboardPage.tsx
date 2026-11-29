@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { auditApi, orgApi, inventoryApi, batchApi, posApi } from '../services/api';
-import type { AuditLogItem, ExpirySummary, CashRegisterSession } from '../types';
+import { auditApi, orgApi, inventoryApi, batchApi, posApi, analyticsApi } from '../services/api';
+import type { AuditLogItem, ExpirySummary, CashRegisterSession, DemandAlert } from '../types';
 import { Pharmacy3DScene } from '../components/dashboard/Pharmacy3DScene';
 import { 
   ShoppingCart, 
@@ -13,7 +13,12 @@ import {
   Activity,
   Clock,
   Sparkles,
-  Layers
+  Layers,
+  Brain,
+  TrendingDown,
+  Zap,
+  AlertTriangle,
+  CheckCircle2
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
@@ -26,6 +31,12 @@ export const DashboardPage: React.FC = () => {
   const [expirySummary, setExpirySummary] = useState<ExpirySummary | null>(null);
   const [registerSession, setRegisterSession] = useState<CashRegisterSession | null>(null);
   const [todayBillsCount, setTodayBillsCount] = useState<number>(0);
+
+  // AI demand alerts
+  const [demandAlerts, setDemandAlerts] = useState<DemandAlert[]>([]);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [poToast, setPoToast] = useState<{ success: boolean; msg: string } | null>(null);
+  const [generatingPO, setGeneratingPO] = useState<string | null>(null); // product_id being processed
 
   useEffect(() => {
     const loadDashboardData = async () => {
@@ -51,6 +62,46 @@ export const DashboardPage: React.FC = () => {
     };
     loadDashboardData();
   }, [hasPermission]);
+
+  // Load AI demand alerts
+  useEffect(() => {
+    const loadAlerts = async () => {
+      setAlertsLoading(true);
+      try {
+        const res = await analyticsApi.getDemandForecast(activeBranch?.id, 7);
+        setDemandAlerts(res.alerts || []);
+      } catch {
+        setDemandAlerts([]);
+      } finally {
+        setAlertsLoading(false);
+      }
+    };
+    loadAlerts();
+  }, [activeBranch?.id]);
+
+  const handleAutoGeneratePO = async (alert: DemandAlert) => {
+    if (!alert.supplier_id) {
+      setPoToast({ success: false, msg: `No supplier linked to ${alert.product_name}. Please link one first.` });
+      setTimeout(() => setPoToast(null), 4000);
+      return;
+    }
+    setGeneratingPO(alert.product_id);
+    try {
+      await analyticsApi.autoGeneratePO({
+        product_id: alert.product_id,
+        supplier_id: alert.supplier_id,
+        qty: alert.recommended_order_qty,
+        branch_id: activeBranch?.id,
+      });
+      setPoToast({ success: true, msg: `Draft PO created for ${alert.product_name} (${alert.recommended_order_qty} units)` });
+      setTimeout(() => setPoToast(null), 4000);
+    } catch (err: any) {
+      setPoToast({ success: false, msg: err?.error?.message || `Failed to create PO for ${alert.product_name}` });
+      setTimeout(() => setPoToast(null), 4000);
+    } finally {
+      setGeneratingPO(null);
+    }
+  };
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full min-w-0">
@@ -128,6 +179,114 @@ export const DashboardPage: React.FC = () => {
           <div className="lg:col-span-5 h-[240px] sm:h-[280px] w-full flex items-center justify-center relative">
             <Pharmacy3DScene />
           </div>
+        </div>
+      </div>
+
+      {/* ── AI Co-Pilot: Demand Forecast & Stockout Alerts ─────────────────── */}
+      <div className="bg-gradient-to-br from-amber-950/90 via-orange-950/80 to-rose-950/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-white shadow-xl border border-amber-500/30 relative overflow-hidden">
+        {/* Background glow */}
+        <div className="absolute -top-16 -right-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5 relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500/20 rounded-xl border border-amber-400/30">
+              <Brain className="w-5 h-5 text-amber-300" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                AI Co-Pilot
+                <span className="text-[10px] font-mono bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-400/30 uppercase tracking-wider">LightGBM</span>
+              </h2>
+              <p className="text-xs text-amber-200/70">Demand Forecast · Stockout Prevention · Auto-PO</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {demandAlerts.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-500/20 text-rose-300 px-3 py-1.5 rounded-full border border-rose-400/30">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                {demandAlerts.filter(a => a.urgency === 'CRITICAL').length} Critical · {demandAlerts.length} Total
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* PO Toast */}
+        {poToast && (
+          <div className={`relative z-20 mb-4 flex items-center gap-2 text-sm font-medium px-4 py-3 rounded-xl border ${
+            poToast.success
+              ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
+              : 'bg-rose-500/20 border-rose-400/30 text-rose-200'
+          }`}>
+            {poToast.success ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+            {poToast.msg}
+          </div>
+        )}
+
+        {/* Alerts list */}
+        <div className="relative z-10">
+          {alertsLoading ? (
+            <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
+              <Activity className="w-4 h-4 animate-pulse" />
+              Analyzing sales velocity…
+            </div>
+          ) : demandAlerts.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10 text-amber-200/50 text-sm gap-2">
+              <CheckCircle2 className="w-6 h-6 text-emerald-400/60" />
+              <span>All stock levels healthy — no alerts for the next 7 days 🎉</span>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {demandAlerts.map(alert => (
+                <div
+                  key={alert.product_id}
+                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition ${
+                    alert.urgency === 'CRITICAL'
+                      ? 'bg-rose-900/40 border-rose-500/40 hover:border-rose-400/60'
+                      : 'bg-amber-900/30 border-amber-500/30 hover:border-amber-400/50'
+                  }`}
+                >
+                  {/* Info */}
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className={`mt-0.5 p-1.5 rounded-lg shrink-0 ${alert.urgency === 'CRITICAL' ? 'bg-rose-500/20' : 'bg-amber-500/20'}`}>
+                      <TrendingDown className={`w-4 h-4 ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-white truncate">{alert.product_name}</p>
+                      <p className="text-xs text-amber-200/70 mt-0.5">
+                        Stock: <span className="font-bold text-white">{alert.current_stock}</span> units ·
+                        Velocity: <span className="font-bold text-white">{alert.daily_velocity}</span>/day ·
+                        Runs out in: <span className={`font-bold ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.days_left}d</span>
+                      </p>
+                      <p className="text-xs text-amber-200/50 mt-0.5">
+                        Supplier: {alert.supplier_name} · Risk: <span className={`font-medium ${alert.risk_label === 'Critical' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.risk_label}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Badges + CTA */}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                      alert.urgency === 'CRITICAL'
+                        ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+                        : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                    }`}>
+                      {alert.urgency}
+                    </span>
+                    <button
+                      onClick={() => handleAutoGeneratePO(alert)}
+                      disabled={generatingPO === alert.product_id}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {generatingPO === alert.product_id ? 'Creating…' : `Auto-PO (${alert.recommended_order_qty})`}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

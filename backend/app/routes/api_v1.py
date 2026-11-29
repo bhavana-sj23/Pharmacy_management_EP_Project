@@ -12,6 +12,7 @@ from app.routes.customer_routes import customer_bp
 from app.routes.prescription_routes import prescription_bp
 from app.routes.reports_routes import reports_bp
 from app.routes.transfer_routes import transfer_bp
+from app.routes.analytics_routes import analytics_bp
 
 api_v1_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 
@@ -28,3 +29,4 @@ api_v1_bp.register_blueprint(customer_bp, url_prefix="/customers")
 api_v1_bp.register_blueprint(prescription_bp, url_prefix="/prescriptions")
 api_v1_bp.register_blueprint(reports_bp, url_prefix="/reports")
 api_v1_bp.register_blueprint(transfer_bp, url_prefix="/transfers")
+api_v1_bp.register_blueprint(analytics_bp, url_prefix="/analytics")

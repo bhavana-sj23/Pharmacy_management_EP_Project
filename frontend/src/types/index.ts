@@ -552,3 +552,35 @@ export interface StockTransfer {
   notes?: string;
   items?: StockTransferItem[];
 }
+
+// ---------------------------------------------------------------------------
+// AI Analytics Types
+// ---------------------------------------------------------------------------
+
+export interface DemandAlert {
+  product_id: string;
+  product_name: string;
+  current_stock: number;
+  daily_velocity: number;
+  days_left: number;
+  recommended_order_qty: number;
+  supplier_id?: string;
+  supplier_name: string;
+  urgency: 'CRITICAL' | 'WARNING';
+  risk_label: string;
+}
+
+export interface ExpiryRisk {
+  batch_id: string;
+  batch_number: string;
+  product_id: string;
+  product_name: string;
+  current_batch_stock: number;
+  days_to_expiry: number;
+  expiry_date: string;
+  daily_velocity: number;
+  projected_unsold_units: number;
+  estimated_loss_amount: number;
+  recommended_action: string;
+  risk_label: string;
+}

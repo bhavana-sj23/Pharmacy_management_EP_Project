@@ -434,3 +434,37 @@ export const transfersApi = {
   receiveTransfer: (id: string) =>
     api.post<{ transfer: StockTransfer }>(`/api/v1/transfers/${id}/receive`, {}),
 };
+
+// ---------------------------------------------------------------------------
+// Analytics API – AI Demand Forecast & Expiry Risk
+// ---------------------------------------------------------------------------
+export const analyticsApi = {
+  getDemandForecast: (branchId?: string, runoutDays = 5) => {
+    const q = new URLSearchParams();
+    if (branchId) q.set('branch_id', branchId);
+    q.set('runout_days', String(runoutDays));
+    return api.get<{ alerts: import('../types').DemandAlert[]; count: number }>(
+      `/api/v1/analytics/demand-forecast?${q.toString()}`
+    );
+  },
+
+  getExpiryRisks: (branchId?: string, warningDays = 90) => {
+    const q = new URLSearchParams();
+    if (branchId) q.set('branch_id', branchId);
+    q.set('warning_days', String(warningDays));
+    return api.get<{ risks: import('../types').ExpiryRisk[]; count: number }>(
+      `/api/v1/analytics/expiry-risk?${q.toString()}`
+    );
+  },
+
+  autoGeneratePO: (data: {
+    product_id: string;
+    supplier_id: string;
+    qty: number;
+    branch_id?: string;
+  }) =>
+    api.post<{ purchase_order: unknown; message: string }>(
+      '/api/v1/analytics/auto-generate-po',
+      data
+    ),
+};

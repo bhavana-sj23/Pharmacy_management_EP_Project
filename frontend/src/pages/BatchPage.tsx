@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Clock,
   AlertOctagon,
@@ -7,12 +8,18 @@ import {
   Calendar,
   Layers,
   SlidersHorizontal,
-  X
+  X,
+  Brain,
+  TrendingDown,
+  IndianRupee,
+  RefreshCcw,
+  ArrowRightLeft,
 } from 'lucide-react';
-import { batchApi } from '../services/api';
-import type { ExpirySummary, Batch } from '../types';
+import { batchApi, analyticsApi } from '../services/api';
+import type { ExpirySummary, Batch, ExpiryRisk } from '../types';
 
 export const BatchPage: React.FC = () => {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState<ExpirySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'expired' | '30' | '60' | '90'>('30');
@@ -21,6 +28,11 @@ export const BatchPage: React.FC = () => {
   const [adjustReason, setAdjustReason] = useState<string>('Physical stock variance count');
   const [adjusting, setAdjusting] = useState(false);
   const [adjustMessage, setAdjustMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // AI expiry risk state
+  const [expiryRisks, setExpiryRisks] = useState<ExpiryRisk[]>([]);
+  const [risksLoading, setRisksLoading] = useState(false);
+  const [showAIPanel, setShowAIPanel] = useState(true);
 
   const fetchExpiry = async () => {
     try {
@@ -34,8 +46,21 @@ export const BatchPage: React.FC = () => {
     }
   };
 
+  const fetchExpiryRisks = async () => {
+    setRisksLoading(true);
+    try {
+      const res = await analyticsApi.getExpiryRisks(undefined, 90);
+      setExpiryRisks(res.risks || []);
+    } catch {
+      setExpiryRisks([]);
+    } finally {
+      setRisksLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchExpiry();
+    fetchExpiryRisks();
   }, []);
 
   const handleStockAdjust = async (e: React.FormEvent) => {
@@ -86,6 +111,117 @@ export const BatchPage: React.FC = () => {
         <p className="hidden sm:block text-sm text-slate-500 mt-0.5">
           Monitor near-expiry buckets (30/60/90 days), quarantine expired stock, and execute physical adjustments.
         </p>
+      </div>
+
+      {/* ── AI Expiry Risk Predictor ──────────────────────────────────────── */}
+      <div className="bg-gradient-to-br from-purple-950/90 via-indigo-950/80 to-slate-950/90 rounded-2xl p-5 sm:p-6 text-white shadow-xl border border-purple-500/30 relative overflow-hidden">
+        <div className="absolute -top-12 -right-12 w-56 h-56 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Panel Header */}
+        <div className="flex items-center justify-between gap-3 mb-4 relative z-10">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-purple-500/20 rounded-xl border border-purple-400/30">
+              <Brain className="w-5 h-5 text-purple-300" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                AI Expiry Risk Predictor
+                <span className="text-[10px] font-mono bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full border border-purple-400/30 uppercase tracking-wider">LightGBM</span>
+              </h2>
+              <p className="text-xs text-purple-200/60">Projects unsold units before expiry · Estimates ₹ loss</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {expiryRisks.length > 0 && (
+              <span className="text-xs font-bold bg-rose-500/20 text-rose-300 px-2.5 py-1 rounded-full border border-rose-400/30">
+                {expiryRisks.length} At Risk
+              </span>
+            )}
+            <button
+              onClick={() => setShowAIPanel(p => !p)}
+              className="text-xs text-purple-300 hover:text-white bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 rounded-lg border border-purple-400/20 transition"
+            >
+              {showAIPanel ? 'Collapse' : 'Expand'}
+            </button>
+          </div>
+        </div>
+
+        {showAIPanel && (
+          <div className="relative z-10">
+            {risksLoading ? (
+              <div className="flex items-center justify-center py-10 text-purple-300/60 text-sm gap-2">
+                <Brain className="w-4 h-4 animate-pulse" />
+                Running expiry risk model…
+              </div>
+            ) : expiryRisks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-purple-200/50 text-sm gap-2">
+                <CheckCircle2 className="w-6 h-6 text-emerald-400/60" />
+                <span>No expiry risk detected in next 90 days 🎉</span>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {expiryRisks.map(risk => (
+                  <div
+                    key={risk.batch_id}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition ${
+                      risk.days_to_expiry <= 30
+                        ? 'bg-rose-900/30 border-rose-500/40 hover:border-rose-400/60'
+                        : 'bg-purple-900/30 border-purple-500/30 hover:border-purple-400/50'
+                    }`}
+                  >
+                    {/* Info */}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <TrendingDown className={`w-4 h-4 shrink-0 ${risk.days_to_expiry <= 30 ? 'text-rose-300' : 'text-purple-300'}`} />
+                        <p className="text-sm font-semibold text-white truncate">{risk.product_name}</p>
+                        <span className="text-[10px] font-mono text-purple-300/60 bg-purple-900/40 px-1.5 py-0.5 rounded">
+                          Batch: {risk.batch_number}
+                        </span>
+                      </div>
+                      <div className="text-xs text-purple-200/70 mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                        <span>Stock: <strong className="text-white">{risk.current_batch_stock}</strong></span>
+                        <span>Expires: <strong className={risk.days_to_expiry <= 30 ? 'text-rose-300' : 'text-amber-300'}>{risk.expiry_date}</strong> ({risk.days_to_expiry}d)</span>
+                        <span>Velocity: <strong className="text-white">{risk.daily_velocity}/day</strong></span>
+                        <span className="flex items-center gap-0.5">
+                          Projected unsold: <strong className="text-rose-300 ml-1">{risk.projected_unsold_units} units</strong>
+                        </span>
+                        <span className="flex items-center gap-0.5">
+                          <IndianRupee className="w-3 h-3" />Est. loss: <strong className="text-rose-300 ml-0.5">₹{risk.estimated_loss_amount.toLocaleString('en-IN')}</strong>
+                        </span>
+                      </div>
+                      <p className="text-xs text-purple-200/50 mt-1 italic">{risk.recommended_action}</p>
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                        risk.risk_label === 'Critical'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+                          : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                      }`}>
+                        {risk.risk_label}
+                      </span>
+                      <button
+                        onClick={() => navigate('/transfers')}
+                        className="inline-flex items-center gap-1 text-xs font-bold bg-indigo-500/80 hover:bg-indigo-400 text-white px-2.5 py-1.5 rounded-lg transition"
+                      >
+                        <ArrowRightLeft className="w-3 h-3" />
+                        Transfer
+                      </button>
+                      <button
+                        onClick={() => navigate('/purchases')}
+                        className="inline-flex items-center gap-1 text-xs font-bold bg-purple-500/80 hover:bg-purple-400 text-white px-2.5 py-1.5 rounded-lg transition"
+                      >
+                        <RefreshCcw className="w-3 h-3" />
+                        Return
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 4 Summary Cards */}

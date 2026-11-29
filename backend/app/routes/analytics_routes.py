@@ -9,6 +9,9 @@ from app.services.ai_analytics_service import (
     get_demand_forecast,
     get_expiry_risk_predictions,
     auto_generate_po,
+    get_seasonal_surge_plan,
+    get_rebalancing_recommendations,
+    auto_create_transfer,
 )
 from app.utils.decorators import get_current_user, permission_required
 from app.utils.errors import ValidationError
@@ -93,3 +96,80 @@ def auto_generate_po_route():
 
     po = auto_generate_po(user.organization_id, branch_id, product_id, supplier_id, qty, user)
     return jsonify({"purchase_order": po, "message": "Draft PO created successfully"}), 201
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/analytics/seasonal-surge
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/seasonal-surge", methods=["GET"])
+@jwt_required()
+def seasonal_surge():
+    """
+    Simulates upcoming monsoon or winter demand using the LightGBM regressor.
+    Query params:
+      branch_id (optional)
+      season    ('monsoon' | 'winter', default 'monsoon')
+      limit     (default 10)
+    """
+    user = get_current_user()
+    branch_id = request.args.get("branch_id") or user.branch_id
+    season = request.args.get("season", "monsoon")
+    try:
+        limit = int(request.args.get("limit", 10))
+    except ValueError:
+        limit = 10
+
+    items = get_seasonal_surge_plan(user.organization_id, branch_id, season=season, limit=limit)
+    return jsonify({"items": items, "count": len(items), "season": season}), 200
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/analytics/rebalance-recommendations
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/rebalance-recommendations", methods=["GET"])
+@jwt_required()
+@permission_required("inventory:read")
+def rebalance_recommendations():
+    """
+    Matches near-expiry surplus batches in one branch with low-stock / higher
+    demand in another branch.
+    """
+    user = get_current_user()
+    try:
+        warning_days = int(request.args.get("warning_days", 90))
+    except ValueError:
+        warning_days = 90
+
+    recs = get_rebalancing_recommendations(user.organization_id, warning_days=warning_days)
+    return jsonify({"recommendations": recs, "count": len(recs)}), 200
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/analytics/auto-transfer
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/auto-transfer", methods=["POST"])
+@jwt_required()
+@permission_required("inventory:create")
+def auto_transfer_route():
+    """
+    Creates a draft StockTransfer from an AI rebalancing recommendation.
+    Body: { source_branch_id, destination_branch_id, batch_id, quantity }
+    """
+    user = get_current_user()
+    data = request.get_json() or {}
+
+    src = data.get("source_branch_id")
+    dest = data.get("destination_branch_id")
+    batch_id = data.get("batch_id")
+    try:
+        qty = int(data.get("quantity", 0))
+    except (TypeError, ValueError):
+        qty = 0
+
+    if not src or not dest or not batch_id:
+        return jsonify({"error": "source_branch_id, destination_branch_id, and batch_id are required"}), 400
+    if qty <= 0:
+        return jsonify({"error": "quantity must be greater than 0"}), 400
+
+    transfer = auto_create_transfer(user.organization_id, src, dest, batch_id, qty, user=user)
+    return jsonify({"transfer": transfer, "message": "Draft transfer created successfully"}), 201

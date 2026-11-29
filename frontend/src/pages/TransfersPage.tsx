@@ -10,9 +10,12 @@ import {
   Building2,
   X,
   AlertCircle,
+  Brain,
+  Zap,
+  IndianRupee,
 } from 'lucide-react';
-import { transfersApi, orgApi, inventoryApi, batchApi } from '../services/api';
-import type { StockTransfer, Branch, Product, Batch } from '../types';
+import { transfersApi, orgApi, inventoryApi, batchApi, analyticsApi } from '../services/api';
+import type { StockTransfer, Branch, Product, Batch, RebalanceRecommendation } from '../types';
 
 export const TransfersPage: React.FC = () => {
   const [transfers, setTransfers] = useState<StockTransfer[]>([]);
@@ -39,6 +42,12 @@ export const TransfersPage: React.FC = () => {
 
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // AI Inter-Branch Rebalancing
+  const [rebalanceRecs, setRebalanceRecs] = useState<RebalanceRecommendation[]>([]);
+  const [rebalanceLoading, setRebalanceLoading] = useState(false);
+  const [creatingTransferKey, setCreatingTransferKey] = useState<string | null>(null);
+  const [rebalanceToast, setRebalanceToast] = useState<{ success: boolean; msg: string } | null>(null);
 
   const fetchTransfers = async () => {
     try {
@@ -69,9 +78,22 @@ export const TransfersPage: React.FC = () => {
     }
   };
 
+  const fetchRebalance = async () => {
+    setRebalanceLoading(true);
+    try {
+      const res = await analyticsApi.getRebalanceRecommendations(90);
+      setRebalanceRecs(res.recommendations || []);
+    } catch {
+      setRebalanceRecs([]);
+    } finally {
+      setRebalanceLoading(false);
+    }
+  };
+
   useEffect(() => {
     fetchTransfers();
     loadDependencies();
+    fetchRebalance();
   }, []);
 
   // Fetch batches when product and source branch are selected
@@ -173,6 +195,34 @@ export const TransfersPage: React.FC = () => {
     return branches.find((b) => b.id === id)?.name || id;
   };
 
+  const handleAutoTransfer = async (rec: RebalanceRecommendation) => {
+    const key = `${rec.batch_id}-${rec.destination_branch_id}`;
+    setCreatingTransferKey(key);
+    try {
+      await analyticsApi.autoCreateTransfer({
+        source_branch_id: rec.source_branch_id,
+        destination_branch_id: rec.destination_branch_id,
+        batch_id: rec.batch_id,
+        quantity: rec.recommended_transfer_qty,
+      });
+      setRebalanceToast({
+        success: true,
+        msg: `Draft transfer created: ${rec.recommended_transfer_qty}× ${rec.product_name} (${rec.source_branch_name} → ${rec.destination_branch_name})`,
+      });
+      setTimeout(() => setRebalanceToast(null), 5000);
+      fetchTransfers();
+      fetchRebalance();
+    } catch (err: unknown) {
+      setRebalanceToast({
+        success: false,
+        msg: (err as Error)?.message || 'Failed to create draft transfer.',
+      });
+      setTimeout(() => setRebalanceToast(null), 5000);
+    } finally {
+      setCreatingTransferKey(null);
+    }
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6 w-full min-w-0">
       {/* Header */}
@@ -199,6 +249,85 @@ export const TransfersPage: React.FC = () => {
           Create Transfer Draft
         </button>
       </div>
+
+      {/* AI Inter-Branch Rebalancing */}
+      {(rebalanceLoading || rebalanceRecs.length > 0 || rebalanceToast) && (
+        <div className="bg-gradient-to-br from-indigo-950/90 via-slate-900 to-emerald-950/80 rounded-2xl p-5 text-white shadow-lg border border-indigo-500/30 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 bg-indigo-500/20 rounded-xl border border-indigo-400/30">
+                <Brain className="w-5 h-5 text-indigo-300" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
+                  AI Stock Rebalancing
+                  <span className="text-[10px] font-mono bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-400/30 uppercase">LightGBM</span>
+                </h2>
+                <p className="text-xs text-indigo-200/70">Moves near-expiry surplus batches to branches with active demand</p>
+              </div>
+            </div>
+            {rebalanceRecs.length > 0 && (
+              <span className="text-xs font-bold bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-400/30">
+                {rebalanceRecs.length} Smart Match{rebalanceRecs.length > 1 ? 'es' : ''}
+              </span>
+            )}
+          </div>
+
+          {rebalanceToast && (
+            <div className={`text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border ${
+              rebalanceToast.success
+                ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
+                : 'bg-rose-500/20 border-rose-400/30 text-rose-200'
+            }`}>
+              {rebalanceToast.msg}
+            </div>
+          )}
+
+          {rebalanceLoading ? (
+            <div className="text-xs text-indigo-200/60 py-3">Scanning branch stock &amp; expiry velocities…</div>
+          ) : (
+            <div className="space-y-2.5">
+              {rebalanceRecs.map((rec) => {
+                const key = `${rec.batch_id}-${rec.destination_branch_id}`;
+                return (
+                  <div
+                    key={key}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-white/5 border border-indigo-400/20 hover:border-indigo-400/40 transition"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-semibold text-white">{rec.product_name}</span>
+                        <span className="text-[10px] font-mono bg-indigo-900/60 text-indigo-200 px-2 py-0.5 rounded">
+                          Batch: {rec.batch_number} ({rec.days_to_expiry}d left)
+                        </span>
+                      </div>
+                      <div className="text-xs text-indigo-200/80 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-medium text-amber-300">{rec.source_branch_name}</span>
+                        <ArrowRight className="w-3.5 h-3.5 text-indigo-300 inline" />
+                        <span className="font-medium text-emerald-300">{rec.destination_branch_name}</span>
+                        <span>· Unsold risk: <strong>{rec.donor_unsold_units}</strong></span>
+                        <span>· Dest velocity: <strong>{rec.receiver_velocity}/day</strong></span>
+                        <span className="inline-flex items-center text-emerald-300 font-semibold">
+                          <IndianRupee className="w-3 h-3" />Saves ₹{rec.estimated_savings.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => handleAutoTransfer(rec)}
+                      disabled={creatingTransferKey === key}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-500 hover:bg-emerald-400 disabled:bg-emerald-700 text-emerald-950 px-3 py-1.5 rounded-lg transition shrink-0 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5" />
+                      {creatingTransferKey === key ? 'Creating…' : `Create Draft Transfer (${rec.recommended_transfer_qty})`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Transfers List */}
       {loading ? (

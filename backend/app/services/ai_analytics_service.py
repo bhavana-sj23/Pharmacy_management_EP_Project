@@ -20,9 +20,11 @@ from sqlalchemy import func
 from app.models.base import db
 from app.models.batch import Batch, StockMovement
 from app.models.inventory import Product
+from app.models.organization import Branch
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem, Supplier
 from app.models.sales import SalesInvoice, SalesInvoiceItem
 from app.services.purchase_service import PurchaseOrderService
+from app.services.transfer_service import TransferService
 from app.utils.errors import NotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
@@ -403,3 +405,274 @@ def auto_generate_po(org_id: str, branch_id: Optional[str],
     }
 
     return PurchaseOrderService.create_po(org_id, branch_id or user.branch_id, po_data, user=user)
+
+
+# ---------------------------------------------------------------------------
+# 4. Seasonal Surge Planner (Monsoon / Winter What-If Simulation)
+# ---------------------------------------------------------------------------
+
+def get_seasonal_surge_plan(
+    org_id: str,
+    branch_id: Optional[str] = None,
+    season: str = "monsoon",
+    limit: int = 10,
+) -> List[Dict[str, Any]]:
+    """
+    Uses the existing LightGBM demand regressor to compare baseline daily
+    velocity against simulated seasonal demand (monsoon or winter) and
+    recommends pre-season stock-up quantities.
+    """
+    _load_models()
+    target_season = "winter" if str(season).lower() == "winter" else "monsoon"
+
+    sim_month = 7 if target_season == "monsoon" else 12
+    sim_is_monsoon = 1 if target_season == "monsoon" else 0
+    sim_is_winter = 1 if target_season == "winter" else 0
+
+    batch_q = (
+        db.session.query(Batch)
+        .join(Product, Product.id == Batch.product_id)
+        .filter(
+            Batch.organization_id == org_id,
+            Batch.quantity > 0,
+            Batch.expiry_date > date.today(),
+        )
+    )
+    if branch_id:
+        batch_q = batch_q.filter(Batch.branch_id == branch_id)
+
+    stock_by_product: Dict[str, Dict[str, Any]] = {}
+    for b in batch_q.all():
+        pid = str(b.product_id)
+        if pid not in stock_by_product:
+            stock_by_product[pid] = {
+                "product_id": pid,
+                "product_name": b.product.name if b.product else pid,
+                "current_stock": 0,
+                "mrp": float(b.mrp or (b.product.mrp if b.product else 0) or 0),
+                "supplier_id": str(b.supplier_id) if b.supplier_id else None,
+                "supplier_name": b.supplier.name if b.supplier_id and b.supplier else "N/A",
+            }
+        stock_by_product[pid]["current_stock"] += b.quantity
+
+    today = date.today()
+    day_of_week = today.weekday()
+    is_weekend = int(day_of_week >= 5)
+
+    surge_items: List[Dict[str, Any]] = []
+    for pid, info in stock_by_product.items():
+        try:
+            v7 = _sales_velocity(org_id, branch_id, pid, days=7)
+            v14 = _sales_velocity(org_id, branch_id, pid, days=14)
+            v30 = _sales_velocity(org_id, branch_id, pid, days=30)
+
+            base_feats = _build_regressor_features(pid, info["mrp"], v7, v14, v7, v30)
+            sim_feats = np.array([[
+                _product_code(pid),
+                info["mrp"],
+                day_of_week,
+                sim_month,
+                is_weekend,
+                sim_is_monsoon,
+                sim_is_winter,
+                v7,
+                v14,
+                v7,
+                v30,
+            ]])
+
+            if _demand_model is not None:
+                baseline_vel = max(0.05, float(_demand_model.predict(base_feats)[0]))
+                seasonal_vel = max(0.05, float(_demand_model.predict(sim_feats)[0]))
+            else:
+                baseline_vel = max(0.05, v30)
+                seasonal_vel = baseline_vel * (1.25 if target_season == "monsoon" else 1.2)
+
+            surge_pct = round(((seasonal_vel - baseline_vel) / max(baseline_vel, 0.05)) * 100, 1)
+            pre_season_order_qty = max(0, int(seasonal_vel * 30 - info["current_stock"]))
+
+            surge_items.append({
+                "product_id": pid,
+                "product_name": info["product_name"],
+                "current_stock": info["current_stock"],
+                "baseline_velocity": round(baseline_vel, 2),
+                "seasonal_velocity": round(seasonal_vel, 2),
+                "surge_pct": surge_pct,
+                "pre_season_order_qty": pre_season_order_qty,
+                "supplier_id": info["supplier_id"],
+                "supplier_name": info["supplier_name"],
+                "target_season": target_season,
+            })
+        except Exception as exc:
+            logger.error("Seasonal surge failed for %s: %s", pid, exc)
+            continue
+
+    surge_items.sort(key=lambda x: (x["surge_pct"], x["pre_season_order_qty"]), reverse=True)
+    return surge_items[:max(1, limit)]
+
+
+# ---------------------------------------------------------------------------
+# 5. Smart Inter-Branch Stock Rebalancing
+# ---------------------------------------------------------------------------
+
+def get_rebalancing_recommendations(
+    org_id: str,
+    warning_days: int = 90,
+) -> List[Dict[str, Any]]:
+    """
+    Matches near-expiry / surplus batches in one branch with low-stock or
+    higher-velocity demand for the same product in another branch.
+    """
+    _load_models()
+    branches = Branch.query.filter_by(organization_id=org_id, is_active=True).all()
+    if len(branches) < 2:
+        return []
+
+    branch_map = {str(br.id): br.name for br in branches}
+
+    # Build per-branch, per-product stock and predicted velocity
+    branch_product_stats: Dict[str, Dict[str, Dict[str, Any]]] = {}
+    branch_risks: Dict[str, List[Dict[str, Any]]] = {}
+
+    for br in branches:
+        bid = str(br.id)
+        branch_risks[bid] = get_expiry_risk_predictions(org_id, branch_id=bid, warning_days=warning_days)
+
+        stats: Dict[str, Dict[str, Any]] = {}
+        batches = (
+            db.session.query(Batch)
+            .join(Product, Product.id == Batch.product_id)
+            .filter(
+                Batch.organization_id == org_id,
+                Batch.branch_id == bid,
+                Batch.quantity > 0,
+                Batch.expiry_date > date.today(),
+            )
+            .all()
+        )
+        for b in batches:
+            pid = str(b.product_id)
+            if pid not in stats:
+                stats[pid] = {
+                    "stock": 0,
+                    "mrp": float(b.mrp or (b.product.mrp if b.product else 0) or 0),
+                }
+            stats[pid]["stock"] += b.quantity
+
+        # Also check products with sales in this branch even if stock is currently 0
+        sold_pids = (
+            db.session.query(SalesInvoiceItem.product_id)
+            .join(SalesInvoice, SalesInvoice.id == SalesInvoiceItem.invoice_id)
+            .filter(
+                SalesInvoice.organization_id == org_id,
+                SalesInvoice.branch_id == bid,
+                SalesInvoice.status != "cancelled",
+            )
+            .distinct()
+            .all()
+        )
+        for (spid,) in sold_pids:
+            pid = str(spid)
+            if pid not in stats:
+                prod = db.session.get(Product, pid)
+                stats[pid] = {"stock": 0, "mrp": float(prod.mrp or 0) if prod else 0.0}
+
+        for pid, st in stats.items():
+            v7 = _sales_velocity(org_id, bid, pid, days=7)
+            v14 = _sales_velocity(org_id, bid, pid, days=14)
+            v30 = _sales_velocity(org_id, bid, pid, days=30)
+            vel = v30
+            if _demand_model is not None:
+                try:
+                    feats = _build_regressor_features(pid, st["mrp"], v7, v14, v7, v30)
+                    pred = float(_demand_model.predict(feats)[0])
+                    if pred > 0:
+                        vel = pred
+                except Exception:
+                    pass
+            st["velocity"] = max(0.0, vel)
+            st["days_left"] = st["stock"] / vel if vel > 0 else 999.0
+
+        branch_product_stats[bid] = stats
+
+    recommendations: List[Dict[str, Any]] = []
+    for donor_bid, risks in branch_risks.items():
+        for risk in risks:
+            unsold = int(risk.get("projected_unsold_units", 0))
+            if unsold < 1:
+                continue
+
+            pid = risk["product_id"]
+            batch_obj = db.session.get(Batch, risk["batch_id"])
+            if not batch_obj or batch_obj.quantity <= 0:
+                continue
+
+            purchase_rate = float(batch_obj.purchase_rate or batch_obj.mrp or 0)
+
+            for recv_bid, recv_name in branch_map.items():
+                if recv_bid == donor_bid:
+                    continue
+
+                recv_stat = branch_product_stats.get(recv_bid, {}).get(pid)
+                if not recv_stat:
+                    continue
+
+                recv_vel = recv_stat["velocity"]
+                recv_stock = recv_stat["stock"]
+                recv_days_left = recv_stat["days_left"]
+
+                # Receiver needs stock if running low (<= 14 days) or sells faster than donor
+                if recv_vel <= 0:
+                    continue
+                if recv_days_left > 14 and recv_vel <= risk["daily_velocity"]:
+                    continue
+
+                needed_qty = max(1, int(recv_vel * 30 - recv_stock))
+                transfer_qty = min(unsold, batch_obj.quantity, needed_qty)
+                if transfer_qty < 1:
+                    continue
+
+                recommendations.append({
+                    "source_branch_id": donor_bid,
+                    "source_branch_name": branch_map[donor_bid],
+                    "destination_branch_id": recv_bid,
+                    "destination_branch_name": recv_name,
+                    "batch_id": risk["batch_id"],
+                    "batch_number": risk["batch_number"],
+                    "expiry_date": risk["expiry_date"],
+                    "days_to_expiry": risk["days_to_expiry"],
+                    "product_id": pid,
+                    "product_name": risk["product_name"],
+                    "donor_stock": risk["current_batch_stock"],
+                    "donor_unsold_units": unsold,
+                    "receiver_stock": recv_stock,
+                    "receiver_velocity": round(recv_vel, 2),
+                    "receiver_days_left": round(recv_days_left, 1),
+                    "recommended_transfer_qty": transfer_qty,
+                    "estimated_savings": round(transfer_qty * purchase_rate, 2),
+                    "risk_label": risk["risk_label"],
+                })
+
+    recommendations.sort(key=lambda x: x["estimated_savings"], reverse=True)
+    return recommendations
+
+
+def auto_create_transfer(
+    org_id: str,
+    source_branch_id: str,
+    destination_branch_id: str,
+    batch_id: str,
+    quantity: int,
+    user=None,
+) -> Dict[str, Any]:
+    """Creates a draft StockTransfer via TransferService tagged AI_REBALANCE."""
+    return TransferService.create_transfer(
+        org_id,
+        {
+            "source_branch_id": source_branch_id,
+            "destination_branch_id": destination_branch_id,
+            "notes": "AI_REBALANCE — Smart Inter-Branch Rebalancing",
+            "items": [{"batch_id": batch_id, "quantity": quantity}],
+        },
+        user=user,
+    )

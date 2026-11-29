@@ -584,3 +584,37 @@ export interface ExpiryRisk {
   recommended_action: string;
   risk_label: string;
 }
+
+export interface SeasonalSurgeItem {
+  product_id: string;
+  product_name: string;
+  current_stock: number;
+  baseline_velocity: number;
+  seasonal_velocity: number;
+  surge_pct: number;
+  pre_season_order_qty: number;
+  supplier_id?: string;
+  supplier_name: string;
+  target_season: 'monsoon' | 'winter';
+}
+
+export interface RebalanceRecommendation {
+  source_branch_id: string;
+  source_branch_name: string;
+  destination_branch_id: string;
+  destination_branch_name: string;
+  batch_id: string;
+  batch_number: string;
+  expiry_date: string;
+  days_to_expiry: number;
+  product_id: string;
+  product_name: string;
+  donor_stock: number;
+  donor_unsold_units: number;
+  receiver_stock: number;
+  receiver_velocity: number;
+  receiver_days_left: number;
+  recommended_transfer_qty: number;
+  estimated_savings: number;
+  risk_label: string;
+}

@@ -467,4 +467,30 @@ export const analyticsApi = {
       '/api/v1/analytics/auto-generate-po',
       data
     ),
+
+  getSeasonalSurge: (branchId?: string, season: 'monsoon' | 'winter' = 'monsoon', limit = 10) => {
+    const q = new URLSearchParams();
+    if (branchId) q.set('branch_id', branchId);
+    q.set('season', season);
+    q.set('limit', String(limit));
+    return api.get<{ items: import('../types').SeasonalSurgeItem[]; count: number; season: string }>(
+      `/api/v1/analytics/seasonal-surge?${q.toString()}`
+    );
+  },
+
+  getRebalanceRecommendations: (warningDays = 90) =>
+    api.get<{ recommendations: import('../types').RebalanceRecommendation[]; count: number }>(
+      `/api/v1/analytics/rebalance-recommendations?warning_days=${warningDays}`
+    ),
+
+  autoCreateTransfer: (data: {
+    source_branch_id: string;
+    destination_branch_id: string;
+    batch_id: string;
+    quantity: number;
+  }) =>
+    api.post<{ transfer: StockTransfer; message: string }>(
+      '/api/v1/analytics/auto-transfer',
+      data
+    ),
 };

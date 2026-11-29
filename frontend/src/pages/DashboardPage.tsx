@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { auditApi, orgApi, inventoryApi, batchApi, posApi, analyticsApi } from '../services/api';
-import type { AuditLogItem, ExpirySummary, CashRegisterSession, DemandAlert } from '../types';
+import type { AuditLogItem, ExpirySummary, CashRegisterSession, DemandAlert, SeasonalSurgeItem } from '../types';
 import { Pharmacy3DScene } from '../components/dashboard/Pharmacy3DScene';
 import { 
   ShoppingCart, 
@@ -16,6 +16,9 @@ import {
   Layers,
   Brain,
   TrendingDown,
+  TrendingUp,
+  CloudRain,
+  Snowflake,
   Zap,
   AlertTriangle,
   CheckCircle2
@@ -32,9 +35,13 @@ export const DashboardPage: React.FC = () => {
   const [registerSession, setRegisterSession] = useState<CashRegisterSession | null>(null);
   const [todayBillsCount, setTodayBillsCount] = useState<number>(0);
 
-  // AI demand alerts
+  // AI demand alerts & seasonal surge
+  const [aiTab, setAiTab] = useState<'alerts' | 'seasonal'>('alerts');
   const [demandAlerts, setDemandAlerts] = useState<DemandAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState(false);
+  const [season, setSeason] = useState<'monsoon' | 'winter'>('monsoon');
+  const [seasonalItems, setSeasonalItems] = useState<SeasonalSurgeItem[]>([]);
+  const [seasonalLoading, setSeasonalLoading] = useState(false);
   const [poToast, setPoToast] = useState<{ success: boolean; msg: string } | null>(null);
   const [generatingPO, setGeneratingPO] = useState<string | null>(null); // product_id being processed
 
@@ -79,24 +86,40 @@ export const DashboardPage: React.FC = () => {
     loadAlerts();
   }, [activeBranch?.id]);
 
-  const handleAutoGeneratePO = async (alert: DemandAlert) => {
-    if (!alert.supplier_id) {
-      setPoToast({ success: false, msg: `No supplier linked to ${alert.product_name}. Please link one first.` });
+  // Load AI seasonal surge simulation
+  useEffect(() => {
+    const loadSeasonal = async () => {
+      setSeasonalLoading(true);
+      try {
+        const res = await analyticsApi.getSeasonalSurge(activeBranch?.id, season, 6);
+        setSeasonalItems(res.items || []);
+      } catch {
+        setSeasonalItems([]);
+      } finally {
+        setSeasonalLoading(false);
+      }
+    };
+    loadSeasonal();
+  }, [activeBranch?.id, season]);
+
+  const handleAutoPO = async (productId: string, productName: string, supplierId: string | undefined, qty: number) => {
+    if (!supplierId) {
+      setPoToast({ success: false, msg: `No supplier linked to ${productName}. Please link one first.` });
       setTimeout(() => setPoToast(null), 4000);
       return;
     }
-    setGeneratingPO(alert.product_id);
+    setGeneratingPO(productId);
     try {
       await analyticsApi.autoGeneratePO({
-        product_id: alert.product_id,
-        supplier_id: alert.supplier_id,
-        qty: alert.recommended_order_qty,
+        product_id: productId,
+        supplier_id: supplierId,
+        qty: Math.max(1, qty),
         branch_id: activeBranch?.id,
       });
-      setPoToast({ success: true, msg: `Draft PO created for ${alert.product_name} (${alert.recommended_order_qty} units)` });
+      setPoToast({ success: true, msg: `Draft PO created for ${productName} (${Math.max(1, qty)} units)` });
       setTimeout(() => setPoToast(null), 4000);
     } catch (err: any) {
-      setPoToast({ success: false, msg: err?.error?.message || `Failed to create PO for ${alert.product_name}` });
+      setPoToast({ success: false, msg: err?.error?.message || `Failed to create PO for ${productName}` });
       setTimeout(() => setPoToast(null), 4000);
     } finally {
       setGeneratingPO(null);
@@ -202,11 +225,35 @@ export const DashboardPage: React.FC = () => {
               <p className="text-xs text-amber-200/70">Demand Forecast · Stockout Prevention · Auto-PO</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {demandAlerts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Tab Switcher */}
+            <div className="flex items-center bg-black/25 p-1 rounded-xl border border-amber-500/20">
+              <button
+                onClick={() => setAiTab('alerts')}
+                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition ${
+                  aiTab === 'alerts'
+                    ? 'bg-amber-500 text-amber-950 shadow-xs'
+                    : 'text-amber-200/80 hover:text-white'
+                }`}
+              >
+                Stockout Alerts ({demandAlerts.length})
+              </button>
+              <button
+                onClick={() => setAiTab('seasonal')}
+                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 ${
+                  aiTab === 'seasonal'
+                    ? 'bg-amber-500 text-amber-950 shadow-xs'
+                    : 'text-amber-200/80 hover:text-white'
+                }`}
+              >
+                {season === 'monsoon' ? <CloudRain className="w-3.5 h-3.5" /> : <Snowflake className="w-3.5 h-3.5" />}
+                Seasonal Surge
+              </button>
+            </div>
+            {aiTab === 'alerts' && demandAlerts.length > 0 && (
               <span className="inline-flex items-center gap-1.5 text-xs font-bold bg-rose-500/20 text-rose-300 px-3 py-1.5 rounded-full border border-rose-400/30">
                 <AlertTriangle className="w-3.5 h-3.5" />
-                {demandAlerts.filter(a => a.urgency === 'CRITICAL').length} Critical · {demandAlerts.length} Total
+                {demandAlerts.filter(a => a.urgency === 'CRITICAL').length} Critical
               </span>
             )}
           </div>
@@ -224,67 +271,155 @@ export const DashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* Alerts list */}
+        {/* Alerts / Seasonal Surge Body */}
         <div className="relative z-10">
-          {alertsLoading ? (
-            <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
-              <Activity className="w-4 h-4 animate-pulse" />
-              Analyzing sales velocity…
-            </div>
-          ) : demandAlerts.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-amber-200/50 text-sm gap-2">
-              <CheckCircle2 className="w-6 h-6 text-emerald-400/60" />
-              <span>All stock levels healthy — no alerts for the next 7 days 🎉</span>
-            </div>
+          {aiTab === 'alerts' ? (
+            alertsLoading ? (
+              <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
+                <Activity className="w-4 h-4 animate-pulse" />
+                Analyzing sales velocity…
+              </div>
+            ) : demandAlerts.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-10 text-amber-200/50 text-sm gap-2">
+                <CheckCircle2 className="w-6 h-6 text-emerald-400/60" />
+                <span>All stock levels healthy — no alerts for the next 7 days 🎉</span>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {demandAlerts.map(alert => (
+                  <div
+                    key={alert.product_id}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition ${
+                      alert.urgency === 'CRITICAL'
+                        ? 'bg-rose-900/40 border-rose-500/40 hover:border-rose-400/60'
+                        : 'bg-amber-900/30 border-amber-500/30 hover:border-amber-400/50'
+                    }`}
+                  >
+                    {/* Info */}
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className={`mt-0.5 p-1.5 rounded-lg shrink-0 ${alert.urgency === 'CRITICAL' ? 'bg-rose-500/20' : 'bg-amber-500/20'}`}>
+                        <TrendingDown className={`w-4 h-4 ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-white truncate">{alert.product_name}</p>
+                        <p className="text-xs text-amber-200/70 mt-0.5">
+                          Stock: <span className="font-bold text-white">{alert.current_stock}</span> units ·
+                          Velocity: <span className="font-bold text-white">{alert.daily_velocity}</span>/day ·
+                          Runs out in: <span className={`font-bold ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.days_left}d</span>
+                        </p>
+                        <p className="text-xs text-amber-200/50 mt-0.5">
+                          Supplier: {alert.supplier_name} · Risk: <span className={`font-medium ${alert.risk_label === 'Critical' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.risk_label}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Badges + CTA */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                        alert.urgency === 'CRITICAL'
+                          ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
+                          : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
+                      }`}>
+                        {alert.urgency}
+                      </span>
+                      <button
+                        onClick={() => handleAutoPO(alert.product_id, alert.product_name, alert.supplier_id, alert.recommended_order_qty)}
+                        disabled={generatingPO === alert.product_id}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        {generatingPO === alert.product_id ? 'Creating…' : `Auto-PO (${alert.recommended_order_qty})`}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : (
             <div className="space-y-3">
-              {demandAlerts.map(alert => (
-                <div
-                  key={alert.product_id}
-                  className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition ${
-                    alert.urgency === 'CRITICAL'
-                      ? 'bg-rose-900/40 border-rose-500/40 hover:border-rose-400/60'
-                      : 'bg-amber-900/30 border-amber-500/30 hover:border-amber-400/50'
-                  }`}
-                >
-                  {/* Info */}
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className={`mt-0.5 p-1.5 rounded-lg shrink-0 ${alert.urgency === 'CRITICAL' ? 'bg-rose-500/20' : 'bg-amber-500/20'}`}>
-                      <TrendingDown className={`w-4 h-4 ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-white truncate">{alert.product_name}</p>
-                      <p className="text-xs text-amber-200/70 mt-0.5">
-                        Stock: <span className="font-bold text-white">{alert.current_stock}</span> units ·
-                        Velocity: <span className="font-bold text-white">{alert.daily_velocity}</span>/day ·
-                        Runs out in: <span className={`font-bold ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.days_left}d</span>
-                      </p>
-                      <p className="text-xs text-amber-200/50 mt-0.5">
-                        Supplier: {alert.supplier_name} · Risk: <span className={`font-medium ${alert.risk_label === 'Critical' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.risk_label}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Badges + CTA */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${
-                      alert.urgency === 'CRITICAL'
-                        ? 'bg-rose-500/20 text-rose-300 border-rose-400/30'
-                        : 'bg-amber-500/20 text-amber-300 border-amber-400/30'
-                    }`}>
-                      {alert.urgency}
-                    </span>
-                    <button
-                      onClick={() => handleAutoGeneratePO(alert)}
-                      disabled={generatingPO === alert.product_id}
-                      className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
-                    >
-                      <Zap className="w-3.5 h-3.5" />
-                      {generatingPO === alert.product_id ? 'Creating…' : `Auto-PO (${alert.recommended_order_qty})`}
-                    </button>
-                  </div>
+              {/* Season Selector */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <p className="text-xs text-amber-200/80">
+                  Simulates upcoming <strong className="text-white capitalize">{season}</strong> demand using LightGBM seasonal flags.
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setSeason('monsoon')}
+                    className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-lg border transition ${
+                      season === 'monsoon'
+                        ? 'bg-sky-500/25 text-sky-200 border-sky-400/50'
+                        : 'bg-black/20 text-amber-200/70 border-amber-500/20 hover:text-white'
+                    }`}
+                  >
+                    <CloudRain className="w-3.5 h-3.5" />
+                    Monsoon
+                  </button>
+                  <button
+                    onClick={() => setSeason('winter')}
+                    className={`inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-lg border transition ${
+                      season === 'winter'
+                        ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                        : 'bg-black/20 text-amber-200/70 border-amber-500/20 hover:text-white'
+                    }`}
+                  >
+                    <Snowflake className="w-3.5 h-3.5" />
+                    Winter
+                  </button>
                 </div>
-              ))}
+              </div>
+
+              {seasonalLoading ? (
+                <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
+                  <Activity className="w-4 h-4 animate-pulse" />
+                  Simulating {season} demand…
+                </div>
+              ) : seasonalItems.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-8 text-amber-200/50 text-sm">
+                  No active stock found for seasonal simulation.
+                </div>
+              ) : (
+                seasonalItems.map(item => (
+                  <div
+                    key={item.product_id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border bg-amber-900/25 border-amber-500/30 hover:border-amber-400/50 transition"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="mt-0.5 p-1.5 rounded-lg shrink-0 bg-sky-500/20">
+                        <TrendingUp className="w-4 h-4 text-sky-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-white truncate">{item.product_name}</p>
+                        <p className="text-xs text-amber-200/70 mt-0.5">
+                          Stock: <span className="font-bold text-white">{item.current_stock}</span> ·
+                          Now: <span className="font-bold text-white">{item.baseline_velocity}</span>/day →
+                          <span className="capitalize"> {item.target_season}</span>: <span className="font-bold text-sky-300">{item.seasonal_velocity}</span>/day
+                        </p>
+                        <p className="text-xs text-amber-200/50 mt-0.5">Supplier: {item.supplier_name}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                        item.surge_pct > 0
+                          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30'
+                          : 'bg-slate-500/20 text-slate-300 border-slate-400/30'
+                      }`}>
+                        {item.surge_pct >= 0 ? `+${item.surge_pct}%` : `${item.surge_pct}%`}
+                      </span>
+                      {item.pre_season_order_qty > 0 && (
+                        <button
+                          onClick={() => handleAutoPO(item.product_id, item.product_name, item.supplier_id, item.pre_season_order_qty)}
+                          disabled={generatingPO === item.product_id}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
+                        >
+                          <Zap className="w-3.5 h-3.5" />
+                          {generatingPO === item.product_id ? 'Creating…' : `Pre-Order (${item.pre_season_order_qty})`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           )}
         </div>

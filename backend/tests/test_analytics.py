@@ -70,3 +70,42 @@ def test_auto_generate_po_endpoint(client, owner_token):
     assert "AI_GENERATED" in (po.get("notes") or "")
     assert len(po["items"]) == 1
     assert po["items"][0]["quantity_ordered"] == 25
+
+
+def test_seasonal_surge_endpoint(client, owner_token):
+    for season in ("monsoon", "winter"):
+        res = client.get(
+            f"/api/v1/analytics/seasonal-surge?season={season}&limit=5",
+            headers={"Authorization": f"Bearer {owner_token}"},
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert data["season"] == season
+        assert "items" in data
+        assert isinstance(data["items"], list)
+        assert data["count"] == len(data["items"])
+        if data["items"]:
+            item = data["items"][0]
+            assert "baseline_velocity" in item
+            assert "seasonal_velocity" in item
+            assert "surge_pct" in item
+
+
+def test_rebalance_and_auto_transfer_endpoints(client, owner_token):
+    res = client.get(
+        "/api/v1/analytics/rebalance-recommendations?warning_days=180",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert res.status_code == 200
+    data = res.get_json()
+    assert "recommendations" in data
+    assert isinstance(data["recommendations"], list)
+    assert data["count"] == len(data["recommendations"])
+
+    # Validation check on auto-transfer
+    bad = client.post(
+        "/api/v1/analytics/auto-transfer",
+        json={"quantity": 0},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert bad.status_code == 400

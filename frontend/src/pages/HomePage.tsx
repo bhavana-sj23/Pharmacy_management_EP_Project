@@ -16,7 +16,6 @@ import {
   Lock,
   Building2,
   Zap,
-  Pill,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -117,8 +116,12 @@ export const HomePage: React.FC = () => {
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-900 text-white shadow-2xs">
-              <Pill className="h-4 w-4 text-emerald-400" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs">
+              <img
+                src="/logo.png"
+                alt="Shree Vinayaka Medicals Logo"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <span className="text-sm font-bold tracking-tight text-slate-900 block leading-none">

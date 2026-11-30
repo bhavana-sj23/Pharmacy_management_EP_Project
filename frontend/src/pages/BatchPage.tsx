@@ -126,7 +126,7 @@ export const BatchPage: React.FC = () => {
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 AI Expiry Risk Predictor
-                <span className="text-[10px] font-mono bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full border border-purple-400/30 uppercase tracking-wider">LightGBM</span>
+                <span className="text-[10px] font-mono bg-purple-500/20 text-purple-300 px-2 py-0.5 rounded-full border border-purple-400/30 uppercase tracking-wider">AI</span>
               </h2>
               <p className="text-xs text-purple-200/60">Projects unsold units before expiry · Estimates ₹ loss</p>
             </div>
@@ -265,7 +265,7 @@ export const BatchPage: React.FC = () => {
               {summary ? summary.expiring_30.count : '—'}
             </span>
           </div>
-          <p className="text-[11px] text-amber-700 mt-2 font-medium">Priority FEFO dispatch or discount</p>
+          <p className="text-[11px] text-amber-700 mt-2 font-medium">Priority: dispatch or apply discount</p>
         </div>
 
         {/* Expiring in 31-60 Days */}

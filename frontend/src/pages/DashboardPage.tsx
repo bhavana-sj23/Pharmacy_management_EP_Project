@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { auditApi, orgApi, inventoryApi, batchApi, posApi, analyticsApi } from '../services/api';
@@ -144,7 +144,7 @@ export const DashboardPage: React.FC = () => {
               </span>
               <span className="inline-flex items-center gap-1 text-xs text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                DPCO &amp; FEFO Compliant
+                GST &amp; Drug Law Compliant
               </span>
             </div>
 
@@ -154,7 +154,7 @@ export const DashboardPage: React.FC = () => {
               </h1>
               <p className="text-slate-300 text-xs sm:text-sm mt-1 sm:mt-2 max-w-xl leading-relaxed">
                 Welcome back, <strong className="text-white font-semibold">{user?.full_name}</strong> ({user?.role?.display_name}). 
-                <span className="hidden sm:inline"> Live inventory, FEFO batch allocation, and sales tax invoicing are active for this counter.</span>
+                <span className="hidden sm:inline"> Live inventory, smart batch allocation, and sales tax invoicing are active for this counter.</span>
               </p>
             </div>
 
@@ -165,7 +165,7 @@ export const DashboardPage: React.FC = () => {
                 <span className="text-lg font-bold text-white mt-0.5 block">{totalProducts} Products</span>
               </div>
               <div className="bg-slate-900/80 backdrop-blur-md p-3 rounded-xl border border-slate-700/60">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Near Expiry (≤30d)</span>
+                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Near Expiry (â‰¤30d)</span>
                 <span className="text-lg font-bold text-amber-400 mt-0.5 block">
                   {expirySummary ? expirySummary.expiring_30.count : '0'} Batches
                 </span>
@@ -205,7 +205,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ── AI Co-Pilot: Demand Forecast & Stockout Alerts ─────────────────── */}
+      {/* â”€â”€ AI Co-Pilot: Demand Forecast & Stockout Alerts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       <div className="bg-gradient-to-br from-amber-950/90 via-orange-950/80 to-rose-950/80 rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-white shadow-xl border border-amber-500/30 relative overflow-hidden">
         {/* Background glow */}
         <div className="absolute -top-16 -right-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -220,9 +220,9 @@ export const DashboardPage: React.FC = () => {
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 AI Co-Pilot
-                <span className="text-[10px] font-mono bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-400/30 uppercase tracking-wider">LightGBM</span>
+                <span className="text-[10px] font-mono bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-400/30 uppercase tracking-wider">AI</span>
               </h2>
-              <p className="text-xs text-amber-200/70">Demand Forecast · Stockout Prevention · Auto-PO</p>
+              <p className="text-xs text-amber-200/70">Demand Forecast Â· Stockout Prevention Â· Auto-PO</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -277,12 +277,12 @@ export const DashboardPage: React.FC = () => {
             alertsLoading ? (
               <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
                 <Activity className="w-4 h-4 animate-pulse" />
-                Analyzing sales velocity…
+                Analyzing sales velocityâ€¦
               </div>
             ) : demandAlerts.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-10 text-amber-200/50 text-sm gap-2">
                 <CheckCircle2 className="w-6 h-6 text-emerald-400/60" />
-                <span>All stock levels healthy — no alerts for the next 7 days 🎉</span>
+                <span>All stock levels healthy â€” no alerts for the next 7 days ðŸŽ‰</span>
               </div>
             ) : (
               <div className="space-y-3">
@@ -303,12 +303,12 @@ export const DashboardPage: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-white truncate">{alert.product_name}</p>
                         <p className="text-xs text-amber-200/70 mt-0.5">
-                          Stock: <span className="font-bold text-white">{alert.current_stock}</span> units ·
-                          Velocity: <span className="font-bold text-white">{alert.daily_velocity}</span>/day ·
+                          Stock: <span className="font-bold text-white">{alert.current_stock}</span> units Â·
+                          Velocity: <span className="font-bold text-white">{alert.daily_velocity}</span>/day Â·
                           Runs out in: <span className={`font-bold ${alert.urgency === 'CRITICAL' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.days_left}d</span>
                         </p>
                         <p className="text-xs text-amber-200/50 mt-0.5">
-                          Supplier: {alert.supplier_name} · Risk: <span className={`font-medium ${alert.risk_label === 'Critical' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.risk_label}</span>
+                          Supplier: {alert.supplier_name} Â· Risk: <span className={`font-medium ${alert.risk_label === 'Critical' ? 'text-rose-300' : 'text-amber-300'}`}>{alert.risk_label}</span>
                         </p>
                       </div>
                     </div>
@@ -328,7 +328,7 @@ export const DashboardPage: React.FC = () => {
                         className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
                       >
                         <Zap className="w-3.5 h-3.5" />
-                        {generatingPO === alert.product_id ? 'Creating…' : `Auto-PO (${alert.recommended_order_qty})`}
+                        {generatingPO === alert.product_id ? 'Creatingâ€¦' : `Auto-PO (${alert.recommended_order_qty})`}
                       </button>
                     </div>
                   </div>
@@ -340,7 +340,7 @@ export const DashboardPage: React.FC = () => {
               {/* Season Selector */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
                 <p className="text-xs text-amber-200/80">
-                  Simulates upcoming <strong className="text-white capitalize">{season}</strong> demand using LightGBM seasonal flags.
+                  Simulates upcoming <strong className="text-white capitalize">{season}</strong> demand using seasonal demand signals.
                 </p>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -371,7 +371,7 @@ export const DashboardPage: React.FC = () => {
               {seasonalLoading ? (
                 <div className="flex items-center justify-center py-10 text-amber-300/60 text-sm gap-2">
                   <Activity className="w-4 h-4 animate-pulse" />
-                  Simulating {season} demand…
+                  Simulating {season} demandâ€¦
                 </div>
               ) : seasonalItems.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-8 text-amber-200/50 text-sm">
@@ -390,8 +390,8 @@ export const DashboardPage: React.FC = () => {
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-white truncate">{item.product_name}</p>
                         <p className="text-xs text-amber-200/70 mt-0.5">
-                          Stock: <span className="font-bold text-white">{item.current_stock}</span> ·
-                          Now: <span className="font-bold text-white">{item.baseline_velocity}</span>/day →
+                          Stock: <span className="font-bold text-white">{item.current_stock}</span> Â·
+                          Now: <span className="font-bold text-white">{item.baseline_velocity}</span>/day â†’
                           <span className="capitalize"> {item.target_season}</span>: <span className="font-bold text-sky-300">{item.seasonal_velocity}</span>/day
                         </p>
                         <p className="text-xs text-amber-200/50 mt-0.5">Supplier: {item.supplier_name}</p>
@@ -413,7 +413,7 @@ export const DashboardPage: React.FC = () => {
                           className="inline-flex items-center gap-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 disabled:bg-amber-700 text-amber-950 px-3 py-1.5 rounded-lg transition shrink-0"
                         >
                           <Zap className="w-3.5 h-3.5" />
-                          {generatingPO === item.product_id ? 'Creating…' : `Pre-Order (${item.pre_season_order_qty})`}
+                          {generatingPO === item.product_id ? 'Creatingâ€¦' : `Pre-Order (${item.pre_season_order_qty})`}
                         </button>
                       )}
                     </div>
@@ -440,7 +440,7 @@ export const DashboardPage: React.FC = () => {
             </span>
           </div>
           <h3 className="mt-4 font-bold text-slate-900 text-base">Smart POS Billing</h3>
-          <p className="text-xs text-slate-500 mt-1">Barcode scanner, FEFO auto-allocation, thermal receipt print.</p>
+          <p className="text-xs text-slate-500 mt-1">Barcode scanner, Smart batch allocation, thermal receipt print.</p>
         </div>
 
         <div 
@@ -456,7 +456,7 @@ export const DashboardPage: React.FC = () => {
             </span>
           </div>
           <h3 className="mt-4 font-bold text-slate-900 text-base">Inventory &amp; Batches</h3>
-          <p className="text-xs text-slate-500 mt-1">Medicines, general store goods, DPCO prices, low-stock threshold.</p>
+          <p className="text-xs text-slate-500 mt-1">Medicines, general store goods, MRP &amp; pricing rules, low-stock threshold.</p>
         </div>
 
         <div 
@@ -467,9 +467,7 @@ export const DashboardPage: React.FC = () => {
             <div className="p-3 bg-amber-50 text-amber-600 rounded-xl group-hover:bg-amber-600 group-hover:text-white transition-colors">
               <Clock className="w-6 h-6" />
             </div>
-            <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">
-              FEFO Buckets
-            </span>
+            <span className="text-xs font-bold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">Expiry Batches</span>
           </div>
           <h3 className="mt-4 font-bold text-slate-900 text-base">Expiry Tracking</h3>
           <p className="text-xs text-slate-500 mt-1">30/60/90-day expiry buckets, quarantine expired drugs, adjust stock.</p>
@@ -487,7 +485,7 @@ export const DashboardPage: React.FC = () => {
               Inward Stock
             </span>
           </div>
-          <h3 className="mt-4 font-bold text-slate-900 text-base">Purchases &amp; GRN</h3>
+          <h3 className="mt-4 font-bold text-slate-900 text-base">Purchases &amp; Receiving</h3>
           <p className="text-xs text-slate-500 mt-1">Wholesale pharma distributors, invoice capture, batch allocation.</p>
         </div>
       </div>
@@ -604,3 +602,4 @@ export const DashboardPage: React.FC = () => {
     </div>
   );
 };
+

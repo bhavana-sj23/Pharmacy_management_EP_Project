@@ -261,7 +261,7 @@ export const TransfersPage: React.FC = () => {
               <div>
                 <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
                   AI Stock Rebalancing
-                  <span className="text-[10px] font-mono bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-400/30 uppercase">LightGBM</span>
+                  <span className="text-[10px] font-mono bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-400/30 uppercase">AI</span>
                 </h2>
                 <p className="text-xs text-indigo-200/70">Moves near-expiry surplus batches to branches with active demand</p>
               </div>

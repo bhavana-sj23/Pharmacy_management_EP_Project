@@ -16,10 +16,13 @@ import {
   Lock,
   Building2,
   Zap,
+  Menu,
+  X,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
+import { HomePharmacy3D } from '../components/home/HomePharmacy3D';
 import { cn } from '../lib/utils';
 
 type ShowcaseTab = 'ai' | 'pos' | 'compliance';
@@ -27,6 +30,7 @@ type ShowcaseTab = 'ai' | 'pos' | 'compliance';
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<ShowcaseTab>('ai');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const features = [
     {
@@ -110,26 +114,26 @@ export const HomePage: React.FC = () => {
 
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs">
               <img
                 src="/logo.png"
                 alt="Shree Vinayaka Medicals Logo"
                 className="h-full w-full object-contain"
               />
             </div>
-            <div>
-              <span className="text-sm font-bold tracking-tight text-slate-900 block leading-none">
+            <div className="min-w-0">
+              <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 block leading-tight truncate">
                 Shree Vinayaka Medicals
               </span>
-              <span className="text-[11px] text-slate-500 font-medium">
+              <span className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
                 Pharmacy Management Platform
               </span>
             </div>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600 shrink-0">
             <a href="#showcase" className="hover:text-slate-900 transition-colors">
               Platform Preview
             </a>
@@ -141,73 +145,169 @@ export const HomePage: React.FC = () => {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
-            <Button variant="outline" size="sm" onClick={() => navigate('/login')}>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={() => navigate('/login')}
+            >
               Sign In
             </Button>
             <Button size="sm" onClick={() => navigate('/login')}>
-              Launch Demo
+              <span className="hidden sm:inline">Launch Demo</span>
+              <span className="sm:hidden">Demo</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+              aria-label="Toggle navigation menu"
+            >
+              {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+
+        {/* Mobile / Tablet Dropdown Menu */}
+        {mobileNavOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3 space-y-2">
+            <a
+              href="#showcase"
+              onClick={() => setMobileNavOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              Platform Preview
+            </a>
+            <a
+              href="#features"
+              onClick={() => setMobileNavOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              Features
+            </a>
+            <a
+              href="#roles"
+              onClick={() => setMobileNavOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+            >
+              Staff Roles
+            </a>
+            <div className="pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  navigate('/login');
+                }}
+              >
+                Staff Sign In
+              </Button>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 sm:px-6 sm:pt-20 sm:pb-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <Badge variant="emerald" className="mb-5 px-3 py-1">
-            <Sparkles className="h-3.5 w-3.5" />
-            AI-Assisted Pharmacy Platform · GST &amp; Expiry Ready
-          </Badge>
+      {/* Hero Section with Interactive 3D Pharmacy Animation */}
+      <section className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-14 sm:pb-16 lg:pt-16 lg:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-7 text-center lg:text-left">
+            <Badge variant="emerald" className="mb-4 sm:mb-5 px-3 py-1">
+              <Sparkles className="h-3.5 w-3.5" />
+              AI-Assisted Pharmacy Platform · GST &amp; Expiry Ready
+            </Badge>
 
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1]">
-            Modern Pharmacy Operations,{' '}
-            <span className="bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-700 bg-clip-text text-transparent">
-              Powered by Smart AI
-            </span>
-          </h1>
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl md:text-5xl lg:text-[3.15rem] lg:leading-[1.1]">
+              Modern Pharmacy Operations,{' '}
+              <span className="bg-gradient-to-r from-emerald-700 via-teal-600 to-sky-700 bg-clip-text text-transparent">
+                Powered by Smart AI
+              </span>
+            </h1>
 
-          <p className="mt-5 text-base text-slate-600 sm:text-lg leading-relaxed">
-            A complete retail &amp; multi-branch pharmacy system combining fast GST counter billing,
-            prescription safety checks, and intelligent AI tools for automated stock reordering
-            and expiry loss prevention.
-          </p>
+            <p className="mt-4 sm:mt-5 text-sm sm:text-base lg:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto lg:mx-0">
+              A complete retail &amp; multi-branch pharmacy system combining fast GST counter billing,
+              prescription safety checks, and intelligent AI tools for automated stock reordering
+              and expiry loss prevention.
+            </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Button size="lg" onClick={() => navigate('/login')}>
-              Sign In to Store
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              onClick={() => {
-                document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              See How It Works
-            </Button>
+            <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3">
+              <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate('/login')}>
+                Sign In to Store
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="lg"
+                className="w-full sm:w-auto"
+                onClick={() => {
+                  document.getElementById('showcase')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              >
+                See How It Works
+              </Button>
+            </div>
+
+            {/* Trust / Compliance Strip */}
+            <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs font-medium text-slate-600">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                Drugs &amp; Cosmetics Rules 1945
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                GST Tax &amp; QR Receipts
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                1-Click Smart Reorder &amp; Transfers
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                Works Offline
+              </span>
+            </div>
           </div>
 
-          {/* Trust / Compliance Strip */}
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-600">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Drugs &amp; Cosmetics Rules 1945
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              GST Tax &amp; QR Receipts
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              1-Click Smart Reorder &amp; Transfers
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              Works Offline
-            </span>
+          {/* Interactive 3D Pharmacy Molecular Helix & Medical Cross */}
+          <div className="lg:col-span-5">
+            <div className="relative rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-3 sm:p-4 shadow-xl overflow-hidden">
+              <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-emerald-500/20 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-sky-500/20 blur-3xl" />
+
+              <div className="relative z-10 flex items-center justify-between px-1 pb-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  3D Pharmacy Core
+                </span>
+                <span className="text-[11px] text-slate-400 hidden sm:inline">
+                  Move cursor or touch to tilt
+                </span>
+              </div>
+
+              <HomePharmacy3D />
+
+              <div className="relative z-10 mt-1 grid grid-cols-2 gap-2 text-left">
+                <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 backdrop-blur-xs">
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-emerald-300">
+                    Smart Expiry Guard
+                  </p>
+                  <p className="text-xs font-semibold text-white mt-0.5">
+                    30 / 60 / 90-Day Alerts
+                  </p>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 backdrop-blur-xs">
+                  <p className="text-[10px] font-medium uppercase tracking-wider text-sky-300">
+                    Demand &amp; Reorder
+                  </p>
+                  <p className="text-xs font-semibold text-white mt-0.5">
+                    Monsoon &amp; Winter Ready
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -226,7 +326,7 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Tabs */}
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1">
+            <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-1">
               {(
                 [
                   { id: 'ai', label: 'AI Assistant' },
@@ -238,7 +338,7 @@ export const HomePage: React.FC = () => {
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'rounded-md px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                    'rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer',
                     activeTab === tab.id
                       ? 'bg-slate-900 text-white shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'

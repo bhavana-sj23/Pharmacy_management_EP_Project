@@ -409,8 +409,8 @@ export const TransfersPage: React.FC = () => {
               </div>
 
               {/* Items Table */}
-              <div className="bg-slate-50 dark:bg-slate-900/40 rounded-lg p-3">
-                <table className="w-full text-left text-xs">
+              <div className="bg-slate-50 dark:bg-slate-900/40 rounded-lg p-3 overflow-x-auto">
+                <table className="w-full min-w-[420px] text-left text-xs">
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-200 dark:border-slate-800 pb-1">
                       <th className="py-1">Batch Number</th>

@@ -127,10 +127,6 @@ export const LoginPage: React.FC = () => {
           <ArrowLeft className="w-4 h-4" />
           Back to Home
         </Button>
-        <Badge variant="emerald" className="text-[11px]">
-          <Sparkles className="w-3 h-3" />
-          Demo Ready
-        </Badge>
       </div>
 
       {/* Main Centered Login Card */}

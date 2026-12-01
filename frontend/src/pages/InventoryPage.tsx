@@ -200,15 +200,15 @@ export const InventoryPage: React.FC = () => {
       {/* Products Table */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-slate-700">
-            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+          <table className="w-full min-w-[740px] text-left text-sm text-slate-700">
+            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-3.5">Product Name & Salt</th>
-                <th className="px-4 py-3.5">Type / Schedule</th>
-                <th className="px-4 py-3.5">HSN & GST</th>
-                <th className="px-4 py-3.5">MRP / Purchase</th>
-                <th className="px-4 py-3.5 text-center">Available Stock</th>
-                <th className="px-4 py-3.5 text-right">Actions</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Type / Schedule</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">HSN & GST</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">MRP / Purchase</th>
+                <th className="px-4 py-3.5 text-center whitespace-nowrap">Available Stock</th>
+                <th className="px-4 py-3.5 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -242,55 +242,56 @@ export const InventoryPage: React.FC = () => {
                           {p.form || 'Unit'} • {p.strength || p.unit} {p.manufacturer ? `• ${p.manufacturer}` : ''}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
                           {p.is_medicine ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                               Medicine
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
                               General Store
                             </span>
                           )}
                           {p.schedule && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-300">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300">
                               Schedule {p.schedule}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="text-xs font-mono text-slate-600">{p.hsn_code || '—'}</div>
-                        <div className="text-xs font-semibold text-slate-500">{p.gst_rate}% GST</div>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="text-xs font-mono text-slate-600 tabular-nums">{p.hsn_code || '—'}</div>
+                        <div className="text-xs font-medium text-slate-500 tabular-nums">{p.gst_rate}% GST</div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="font-semibold text-slate-900">₹{p.mrp || '0.00'}</div>
-                        <div className="text-xs text-slate-400">Cost: ₹{p.purchase_rate || '0.00'}</div>
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="font-semibold text-slate-900 tabular-nums">₹{p.mrp || '0.00'}</div>
+                        <div className="text-xs text-slate-400 tabular-nums">Cost: ₹{p.purchase_rate || '0.00'}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-center">
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+                          className={`inline-flex items-baseline gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums border ${
                             stockTotal === 0
-                              ? 'bg-rose-100 text-rose-700'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200'
                               : isLow
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-emerald-100 text-emerald-800'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           }`}
                         >
-                          {stockTotal} {p.unit}
+                          <span className="font-bold">{stockTotal}</span>
+                          <span className="font-medium opacity-85">{p.unit}</span>
                         </span>
                         {isLow && stockTotal > 0 && (
-                          <div className="text-[10px] text-amber-600 mt-0.5">Low Stock</div>
+                          <div className="text-[10px] font-medium text-amber-600 mt-1">Low Stock</div>
                         )}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleOpenProductModal(p);
                           }}
-                          className="text-xs font-medium text-emerald-600 hover:text-emerald-800 p-1"
+                          className="text-xs font-semibold text-emerald-600 hover:text-emerald-800 p-1 whitespace-nowrap cursor-pointer"
                         >
                           Details & Batches →
                         </button>

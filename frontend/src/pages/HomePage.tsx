@@ -277,10 +277,7 @@ export const HomePage: React.FC = () => {
               <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-emerald-500/20 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-sky-500/20 blur-3xl" />
 
-              <div className="relative z-10 flex items-center justify-between px-1 pb-1">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                </span>
+              <div className="relative z-10 flex items-center justify-end px-1 pb-1">
                 <span className="text-[11px] text-slate-400 hidden sm:inline">
                   Move cursor or touch to tilt
                 </span>

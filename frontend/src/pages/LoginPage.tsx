@@ -9,10 +9,8 @@ import {
   ArrowLeft,
   ShieldCheck,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { cn } from '../lib/utils';
 

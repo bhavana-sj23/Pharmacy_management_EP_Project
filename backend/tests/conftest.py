@@ -11,6 +11,7 @@ from app import create_app
 from app.models.base import db
 from seeds.seed_data import seed_database
 from seeds.seed_inventory import seed_inventory_data
+from seeds.seed_unseen_data import seed_unseen_data
 
 @pytest.fixture(scope="session")
 def app():
@@ -19,6 +20,7 @@ def app():
         db.create_all()
         seed_database(test_app)
         seed_inventory_data(test_app)
+        seed_unseen_data(test_app)   # NEW: unseen products to verify model generalisation
         yield test_app
         db.drop_all()
 

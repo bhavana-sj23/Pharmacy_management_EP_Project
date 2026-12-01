@@ -16,9 +16,12 @@ import {
   Printer,
   X,
   CheckCircle2,
-  RotateCcw
+  RotateCcw,
+  MessageCircle,
+  Sparkles
 } from 'lucide-react';
 import { inventoryApi, batchApi, posApi, orgApi } from '../services/api';
+import { buildWhatsAppUrl, formatWhatsAppInvoiceMessage } from '../lib/whatsapp';
 import type { Product, Batch, SalesInvoice, CashRegisterSession } from '../types';
 
 interface CartItem {
@@ -39,6 +42,7 @@ export const POSPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<Product[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [substituteBanner, setSubstituteBanner] = useState<string | null>(null);
   const [selectedIndex] = useState(0);
 
   // Global bill discount & adjustments
@@ -69,6 +73,7 @@ export const POSPage: React.FC = () => {
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrInvoiceUrl, setQrInvoiceUrl] = useState<string>('');
+  const [whatsappPhone, setWhatsappPhone] = useState<string>('');
   const [lanIp, setLanIp] = useState<string>('');
   const [customHost, setCustomHost] = useState<string>('');
   const [editingHost, setEditingHost] = useState<boolean>(false);
@@ -375,6 +380,7 @@ export const POSPage: React.FC = () => {
 
       const res = await posApi.checkout(payload);
       setCompletedInvoice(res.invoice);
+      setWhatsappPhone(customerPhone || res.invoice.customer_phone || '');
       setShowCheckoutModal(false);
       setShowInvoiceModal(true);
       clearCart();
@@ -453,6 +459,29 @@ export const POSPage: React.FC = () => {
       setShowHeldModal(false);
     } catch (err: any) {
       alert(err?.error?.message || 'Failed to resume held bill');
+    }
+  };
+
+  const handleFindSubstitutes = async (prod: Product, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const saltQuery = (prod.generic_name || prod.composition || '').split(/[+,/]/)[0]?.trim();
+    if (!saltQuery) return;
+    setIsSearching(true);
+    try {
+      const res = await inventoryApi.listProducts({ query: saltQuery, per_page: 12 });
+      const inStockAlts = res.items.filter(
+        (alt: Product) => alt.id !== prod.id && (alt.stock?.available_qty ?? 0) > 0
+      );
+      setSearchResults(inStockAlts);
+      setSubstituteBanner(
+        inStockAlts.length > 0
+          ? `In-stock substitutes for ${saltQuery}`
+          : `No in-stock substitutes found for ${saltQuery}`
+      );
+    } catch {
+      setSubstituteBanner(`Could not load substitutes for ${saltQuery}`);
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -610,7 +639,10 @@ export const POSPage: React.FC = () => {
                 type="text"
                 placeholder="Scan barcode or type medicine name / generic salt / form (Press F2)..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSubstituteBanner(null);
+                  setSearchQuery(e.target.value);
+                }}
                 className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-medium focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-2xs"
               />
               {isSearching && (
@@ -619,18 +651,39 @@ export const POSPage: React.FC = () => {
             </div>
 
             {/* Search Autocomplete Dropdown */}
-            {searchResults.length > 0 && (
+            {(searchResults.length > 0 || substituteBanner) && (
               <div className="absolute left-3 right-3 top-14 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-100">
-                {searchResults.map((prod, idx) => (
+                {substituteBanner && (
+                  <div className="px-3 py-2 bg-sky-50 border-b border-sky-100 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-sky-800 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-sky-600" />
+                      {substituteBanner}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSubstituteBanner(null);
+                        setSearchResults([]);
+                      }}
+                      className="text-sky-700 hover:text-sky-900 font-medium underline cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                )}
+                {searchResults.map((prod, idx) => {
+                  const avail = prod.stock?.available_qty ?? 0;
+                  const hasSalt = Boolean(prod.generic_name || prod.composition);
+                  return (
                   <div
                     key={prod.id}
                     onClick={() => addProductToCart(prod)}
-                    className={`p-3 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between transition ${
+                    className={`p-3 hover:bg-emerald-50/80 cursor-pointer flex items-center justify-between gap-2 transition ${
                       idx === selectedIndex ? 'bg-emerald-50/60' : ''
                     }`}
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-slate-900 text-sm">{prod.name}</span>
                         {prod.schedule && (
                           <span className="px-1.5 py-0.2 rounded-sm text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 font-mono">
@@ -643,19 +696,35 @@ export const POSPage: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5">
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">
                         {prod.generic_name && <span className="font-mono text-slate-600">{prod.generic_name} • </span>}
                         {prod.form} • {prod.strength || prod.unit} • {prod.manufacturer || ''}
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0 flex flex-col items-end gap-1">
                       <div className="font-bold text-slate-900 text-sm">₹{prod.mrp || '0.00'}</div>
-                      <span className="text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-full">
-                        {prod.stock?.available_qty ?? 0} {prod.unit} in stock
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          avail === 0
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {avail} {prod.unit} in stock
                       </span>
+                      {avail === 0 && hasSalt && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleFindSubstitutes(prod, e)}
+                          className="text-[11px] font-semibold text-sky-700 hover:text-sky-900 bg-sky-50 border border-sky-200 rounded-md px-2 py-0.5 cursor-pointer"
+                        >
+                          Find Salt Substitutes
+                        </button>
+                      )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1270,7 +1339,43 @@ export const POSPage: React.FC = () => {
               )}
             </div>
 
-            <div className="flex justify-between items-center pt-2">
+            {/* Send Digital Invoice via WhatsApp */}
+            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl space-y-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>Send Digital Receipt on WhatsApp</span>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="tel"
+                  value={whatsappPhone}
+                  onChange={(e) => setWhatsappPhone(e.target.value)}
+                  placeholder="Customer mobile (e.g. 9876543210)"
+                  className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                />
+                <a
+                  href={buildWhatsAppUrl(
+                    whatsappPhone,
+                    formatWhatsAppInvoiceMessage({
+                      invoiceNumber: completedInvoice.invoice_number,
+                      invoiceDate: completedInvoice.invoice_date,
+                      customerName: completedInvoice.customer_name,
+                      items: completedInvoice.items,
+                      totalAmount: completedInvoice.total_amount,
+                      invoiceUrl: qrInvoiceUrl || `${window.location.origin}/invoice/${completedInvoice.id}`,
+                    })
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>Send on WhatsApp</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
               <button
                 onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 text-white rounded-lg font-semibold text-xs hover:bg-slate-800 transition"

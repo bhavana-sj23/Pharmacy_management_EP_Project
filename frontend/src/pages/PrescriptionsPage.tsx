@@ -12,8 +12,10 @@ import {
   ShieldAlert,
   UserPlus,
   Users,
+  MessageCircle,
 } from 'lucide-react';
 import { prescriptionsApi, customersApi, inventoryApi } from '../services/api';
+import { buildWhatsAppUrl, formatWhatsAppRxReminderMessage } from '../lib/whatsapp';
 import type { Prescription, Customer, Doctor, Product, SafetyWarning } from '../types';
 
 export const PrescriptionsPage: React.FC = () => {
@@ -403,12 +405,35 @@ export const PrescriptionsPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center">
-                        <button
-                          onClick={() => setSelectedRx(rx)}
-                          className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-                        >
-                          View Details
-                        </button>
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={() => setSelectedRx(rx)}
+                            className="px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-md text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            View Details
+                          </button>
+                          <a
+                            href={buildWhatsAppUrl(
+                              rx.customer_phone,
+                              formatWhatsAppRxReminderMessage({
+                                patientName: rx.customer_name,
+                                rxNumber: rx.rx_number,
+                                medicines: rx.items,
+                                validityDate: rx.validity_date,
+                                refillsRemaining: rx.is_repeatable
+                                  ? Math.max(0, (rx.total_refills || 0) - (rx.refills_used || 0))
+                                  : undefined,
+                              })
+                            )}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Send WhatsApp Refill Reminder"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-md text-xs font-semibold transition-colors whitespace-nowrap"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
                       </td>
                     </tr>
                   ))

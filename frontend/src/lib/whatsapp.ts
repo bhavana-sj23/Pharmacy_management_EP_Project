@@ -20,6 +20,20 @@ export interface WhatsAppInvoiceItem {
   total_amount: string | number;
 }
 
+function formatReadableDate(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
 export function formatWhatsAppInvoiceMessage(params: {
   storeName?: string;
   invoiceNumber: string;
@@ -35,8 +49,9 @@ export function formatWhatsAppInvoiceMessage(params: {
     `Receipt: *${params.invoiceNumber}*`,
   ];
 
-  if (params.invoiceDate) {
-    lines.push(`Date: ${params.invoiceDate}`);
+  const formattedDate = formatReadableDate(params.invoiceDate);
+  if (formattedDate) {
+    lines.push(`Date: ${formattedDate}`);
   }
   if (params.customerName) {
     lines.push(`Customer: ${params.customerName}`);

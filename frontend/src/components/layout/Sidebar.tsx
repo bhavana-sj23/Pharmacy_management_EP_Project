@@ -1,31 +1,35 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  LayoutDashboard, 
-  ShoppingCart, 
-  Package, 
-  Truck, 
-  AlertTriangle, 
-  BarChart3, 
-  Settings, 
-  Shield, 
+import {
+  LayoutDashboard,
+  ShoppingCart,
+  Package,
+  Truck,
+  AlertTriangle,
+  BarChart3,
+  Settings,
+  Shield,
   UserCheck,
-  ChevronLeft, 
+  ChevronLeft,
   ChevronRight,
   Clock,
   Layers,
-  Store,
   ArrowLeftRight,
   Stethoscope,
-  X
+  X,
+  ShieldCheck,
 } from 'lucide-react';
+import { Badge } from '../ui/badge';
+import { Button } from '../ui/button';
+import { cn } from '../../lib/utils';
 
 interface NavItem {
   title: string;
   path: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  badgeVariant?: 'default' | 'secondary' | 'outline' | 'emerald';
   isHero?: boolean;
   permission?: string;
 }
@@ -75,11 +79,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
           title: 'Expiry & Batches',
           path: '/batches',
           icon: Clock,
-          badge: 'FEFO',
+          badge: 'Alerts',
+          badgeVariant: 'outline',
           permission: 'inventory:read',
         },
         {
-          title: 'Purchases & GRN',
+          title: 'Purchases & Receiving',
           path: '/purchases',
           icon: Truck,
           permission: 'purchases:read',
@@ -99,13 +104,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
       ],
     },
     {
-      label: 'Statutory Compliance',
+      label: 'Safety & Compliance',
       items: [
         {
           title: 'Prescriptions',
           path: '/prescriptions',
           icon: Stethoscope,
           badge: 'Rx',
+          badgeVariant: 'emerald',
           permission: 'rx:read',
         },
         {
@@ -113,12 +119,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
           path: '/controlled-drugs',
           icon: AlertTriangle,
           badge: 'Sched H',
+          badgeVariant: 'secondary',
           permission: 'controlled_drugs:read',
         },
       ],
     },
     {
-      label: 'Finance & Accounts',
+      label: 'Finance & Reports',
       items: [
         {
           title: 'Reports & Analytics',
@@ -153,64 +160,142 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
     },
   ];
 
+  const renderBrandHeader = (collapsed: boolean, isMobile = false) => (
+    <div
+      className={cn(
+        'h-16 flex items-center border-b border-slate-200/80 bg-white shrink-0',
+        collapsed ? 'justify-center px-2' : 'justify-between px-4'
+      )}
+    >
+      {!collapsed && (
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-9 w-9 rounded-lg border border-slate-200 bg-white p-1 shadow-2xs shrink-0 flex items-center justify-center">
+            <img
+              src="/logo.png"
+              alt="Shree Vinayaka Medicals"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div className="leading-tight min-w-0">
+            <span className="font-bold text-sm tracking-tight text-slate-900 block truncate">
+              Shree Vinayaka
+            </span>
+            <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block truncate">
+              Medicals &amp; General
+            </span>
+          </div>
+        </div>
+      )}
+
+      {isMobile ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onCloseMobile}
+          title="Close Navigation"
+          aria-label="Close Navigation"
+          className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900"
+        >
+          <X className="w-4 h-4" />
+        </Button>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          title={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          aria-label={collapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900 shrink-0"
+        >
+          {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+        </Button>
+      )}
+    </div>
+  );
+
   const renderNavSections = (collapsed: boolean, onNavClick?: () => void) => (
-    <div className="flex-1 py-3 px-3 overflow-y-auto space-y-3">
+    <nav className="flex-1 py-3 px-2.5 overflow-y-auto space-y-4">
       {navSections.map((section, secIdx) => {
         const visibleItems = section.items.filter(
           (item) => !item.permission || hasPermission(item.permission)
         );
-
         if (visibleItems.length === 0) return null;
 
         return (
           <div key={secIdx} className="space-y-1">
-            {/* Section Header / Divider */}
             {secIdx > 0 && (
-              <div className="border-t border-slate-800/80 my-2 pt-2">
+              <div className={cn('pt-2 border-t border-slate-100', collapsed && 'mx-1')}>
                 {!collapsed && section.label && (
-                  <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     {section.label}
                   </div>
                 )}
               </div>
             )}
 
-            {/* Section Items */}
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {visibleItems.map((item) => (
                 <NavLink
                   key={item.path}
                   to={item.path}
                   onClick={() => onNavClick?.()}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
+                    cn(
+                      'group flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-all duration-150',
+                      collapsed && 'justify-center px-0',
                       item.isHero
                         ? isActive
-                          ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-900/30'
-                          : 'bg-emerald-600/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/20'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100/80 font-semibold'
                         : isActive
-                        ? 'bg-slate-800 text-emerald-400 font-bold border-l-2 border-emerald-400 shadow-xs'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                    } ${collapsed ? 'justify-center px-0' : ''}`
+                        ? 'bg-slate-100 text-slate-950 font-semibold shadow-2xs'
+                        : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    )
                   }
                   title={collapsed ? item.title : undefined}
                 >
-                  <item.icon className="w-4 h-4 shrink-0" />
-                  {!collapsed && (
+                  {({ isActive }) => (
                     <>
-                      <span className="truncate flex-1">{item.title}</span>
-                      {item.badge && (
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono ${
-                            item.isHero
-                              ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-                              : item.badge.includes('Sched')
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold'
-                              : 'bg-slate-800 text-slate-400 border border-slate-700'
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
+                      <item.icon
+                        className={cn(
+                          'w-4 h-4 shrink-0 transition-colors',
+                          item.isHero
+                            ? isActive
+                              ? 'text-white'
+                              : 'text-emerald-600'
+                            : isActive
+                            ? 'text-emerald-600'
+                            : 'text-slate-400 group-hover:text-slate-700'
+                        )}
+                      />
+                      {!collapsed && (
+                        <>
+                          <span className="truncate flex-1">{item.title}</span>
+                          {item.badge &&
+                            (item.isHero ? (
+                              <kbd
+                                className={cn(
+                                  'text-[10px] font-mono px-1.5 py-0.5 rounded border',
+                                  isActive
+                                    ? 'bg-emerald-700/80 text-emerald-50 border-emerald-500/50'
+                                    : 'bg-white text-emerald-700 border-emerald-200'
+                                )}
+                              >
+                                {item.badge}
+                              </kbd>
+                            ) : (
+                              <Badge
+                                variant={item.badgeVariant || 'secondary'}
+                                className={cn(
+                                  'text-[10px] px-1.5 py-0 font-semibold',
+                                  item.badge.includes('Sched') &&
+                                    'border-amber-200 bg-amber-50 text-amber-700'
+                                )}
+                              >
+                                {item.badge}
+                              </Badge>
+                            ))}
+                        </>
                       )}
                     </>
                   )}
@@ -220,6 +305,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
           </div>
         );
       })}
+    </nav>
+  );
+
+  const renderFooter = (collapsed: boolean) => (
+    <div className="p-3 border-t border-slate-200/80 bg-slate-50/70 shrink-0">
+      {!collapsed ? (
+        <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-2.5 py-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-800 leading-tight">
+              Compliance Ready
+            </div>
+            <div className="text-[10px] text-slate-500 truncate">
+              GST &amp; Drug Law Compliant
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-center" title="Compliance Ready">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+        </div>
+      )}
     </div>
   );
 
@@ -228,94 +335,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
       {/* Mobile Off-Canvas Drawer (Phones & Tablets) */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div 
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs transition-opacity animate-in fade-in" 
-            onClick={onCloseMobile} 
+          <div
+            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity"
+            onClick={onCloseMobile}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-slate-900 text-slate-100 flex flex-col h-full shadow-2xl z-50 select-none animate-in slide-in-from-left duration-200">
-            {/* Mobile Header with Close Button */}
-            <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/80 bg-slate-950/60 shrink-0">
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Store className="w-4 h-4" />
-                </div>
-                <div className="leading-tight truncate">
-                  <span className="font-bold text-sm tracking-tight text-white block truncate">
-                    Shree Vinayaka
-                  </span>
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block">
-                    Medicals & General
-                  </span>
-                </div>
-              </div>
-              <button
-                onClick={onCloseMobile}
-                className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-                title="Close Navigation"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Mobile Navigation Links */}
+          <aside className="relative w-72 max-w-[85vw] bg-white text-slate-900 border-r border-slate-200 flex flex-col h-full shadow-2xl z-50 select-none">
+            {renderBrandHeader(false, true)}
             {renderNavSections(false, onCloseMobile)}
-
-            {/* Mobile Footer */}
-            <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-[11px] text-slate-500 text-center shrink-0">
-              <div className="text-slate-400 font-medium">Compliance Ready</div>
-              <div className="text-[10px] text-slate-600">GST • Sched H/H1/X • FEFO</div>
-            </div>
+            {renderFooter(false)}
           </aside>
         </div>
       )}
 
       {/* Desktop & Laptop Sidebar */}
-      <aside 
-        className={`hidden lg:flex ${
-          isCollapsed ? 'w-20' : 'w-64'
-        } bg-slate-900 text-slate-100 flex-col min-h-screen border-r border-slate-800 transition-all duration-200 z-40 select-none`}
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col min-h-screen bg-white text-slate-900 border-r border-slate-200/90 transition-all duration-200 z-40 select-none',
+          isCollapsed ? 'w-[68px]' : 'w-64'
+        )}
       >
-        {/* Brand Header */}
-        <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800/80 bg-slate-950/40 shrink-0">
-          {!isCollapsed && (
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
-                <Store className="w-4 h-4" />
-              </div>
-              <div className="leading-tight truncate">
-                <span className="font-bold text-sm tracking-tight text-white block truncate">
-                  Shree Vinayaka
-                </span>
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider font-semibold block">
-                  Medicals & General
-                </span>
-              </div>
-            </div>
-          )}
-
-          <button
-            onClick={() => setIsCollapsed(!isCollapsed)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition mx-auto"
-            title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          >
-            {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-        </div>
-
-        {/* Desktop Navigation Links */}
+        {renderBrandHeader(isCollapsed)}
         {renderNavSections(isCollapsed)}
-
-        {/* Footer Info */}
-        <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-[11px] text-slate-500 text-center shrink-0">
-          {!isCollapsed ? (
-            <div>
-              <div className="text-slate-400 font-medium">Compliance Ready</div>
-              <div className="text-[10px] text-slate-600">GST • Sched H/H1/X • FEFO</div>
-            </div>
-          ) : (
-            <span className="font-mono text-[9px] text-emerald-500">v1.0</span>
-          )}
-        </div>
+        {renderFooter(isCollapsed)}
       </aside>
     </>
   );

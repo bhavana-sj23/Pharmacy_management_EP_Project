@@ -280,7 +280,6 @@ export const HomePage: React.FC = () => {
               <div className="relative z-10 flex items-center justify-between px-1 pb-1">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  3D Pharmacy Core
                 </span>
                 <span className="text-[11px] text-slate-400 hidden sm:inline">
                   Move cursor or touch to tilt

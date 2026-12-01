@@ -245,7 +245,7 @@ def test_model_generalises_seasonal_surge_monsoon(client, owner_token):
 def test_model_generalises_seasonal_surge_winter(client, owner_token):
     """
     Winter-sensitive products (Grilinctus cough syrup, Limcee Vitamin C) were seeded.
-    The endpoint must return valid items for the winter season.
+    The endpoint must return valid items with positive surge_pct for winter items.
     """
     res = client.get(
         "/api/v1/analytics/seasonal-surge?season=winter&limit=20",
@@ -255,21 +255,24 @@ def test_model_generalises_seasonal_surge_winter(client, owner_token):
     data = res.get_json()
     assert data["season"] == "winter"
     items = data["items"]
-    assert isinstance(items, list)
+    assert isinstance(items, list) and len(items) > 0
 
-    if items:
-        for item in items:
-            assert "product_name" in item
-            assert "baseline_velocity" in item
-            assert "seasonal_velocity" in item
-            assert item["seasonal_velocity"] >= 0
+    surge_pcts = [i["surge_pct"] for i in items]
+    assert any(s > 0 for s in surge_pcts), (
+        "Expected at least one positive surge_pct in winter season"
+    )
+    for item in items:
+        assert "product_name" in item
+        assert "baseline_velocity" in item
+        assert "seasonal_velocity" in item
+        assert item["seasonal_velocity"] >= 0
 
 
 def test_model_handles_critical_expiry_batch(client, owner_token):
     """
-    Limcee Vitamin C batch LMC-C01 expires in 10 days with 8 units.
-    It must surface in the 30-day expiry risk report with a non-Healthy risk label
-    (Warning or Critical) and a valid loss estimate.
+    Limcee Vitamin C batch LMC-C01 expires in 10 days with 8 units and zero sales.
+    With the cold-stock cap and domain guardrail, it must be flagged Critical
+    with non-zero projected unsold units and estimated loss.
     """
     res = client.get(
         "/api/v1/analytics/expiry-risk?warning_days=30",
@@ -278,20 +281,13 @@ def test_model_handles_critical_expiry_batch(client, owner_token):
     assert res.status_code == 200
     risks = res.get_json()["risks"]
 
-    flagged_items = [r for r in risks if r.get("risk_label") in ("Warning", "Critical")]
-    assert len(flagged_items) >= 1, (
-        "Expected at least 1 Warning/Critical risk item from the 10-day expiry unseen batch. "
-        f"Got risk labels: {[r.get('risk_label') for r in risks]}"
-    )
-
     limcee_items = [r for r in risks if "Limcee" in r.get("product_name", "")]
     assert len(limcee_items) == 1
-    assert limcee_items[0]["days_to_expiry"] <= 10
-    assert limcee_items[0]["risk_label"] in ("Warning", "Critical")
-
-    for item in flagged_items:
-        assert item["estimated_loss_amount"] >= 0
-        assert item["days_to_expiry"] <= 30
+    limcee = limcee_items[0]
+    assert limcee["days_to_expiry"] <= 10
+    assert limcee["risk_label"] == "Critical"
+    assert limcee["projected_unsold_units"] > 0
+    assert limcee["estimated_loss_amount"] > 0
 
 
 def test_model_handles_zero_sales_cold_stock(client, owner_token):

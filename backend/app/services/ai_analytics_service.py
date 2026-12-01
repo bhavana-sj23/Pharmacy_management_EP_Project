@@ -62,6 +62,22 @@ _load_models()
 # Risk class label map (must match training labels)
 RISK_LABELS = {0: "Healthy", 1: "Warning", 2: "Critical"}
 
+# Category-aware seasonal lift factors (applied alongside ML baseline)
+SEASONAL_CATEGORY_MULTIPLIERS: Dict[str, Dict[str, float]] = {
+    "monsoon": {
+        "gastrointestinal": 1.35,
+        "antifungal": 1.30,
+        "antibiotics": 1.15,
+        "first-aid": 1.10,
+    },
+    "winter": {
+        "respiratory": 1.40,
+        "vitamins-supplements": 1.25,
+        "analgesics": 1.15,
+        "personal-care": 1.10,
+    },
+}
+
 # ---------------------------------------------------------------------------
 # Feature helpers
 # ---------------------------------------------------------------------------
@@ -91,10 +107,11 @@ def _sales_velocity(org_id: str, branch_id: Optional[str], product_id: str, days
 
 
 def _build_regressor_features(product_id: str, price: float, velocity_7: float, velocity_14: float,
-                                rolling_7: float, rolling_30: float) -> np.ndarray:
+                                rolling_7: float, rolling_30: float,
+                                month_override: Optional[int] = None) -> np.ndarray:
     today = date.today()
     day_of_week = today.weekday()
-    month = today.month
+    month = month_override if month_override is not None else today.month
     is_weekend = int(day_of_week >= 5)
     is_monsoon = int(month in (6, 7, 8, 9))
     is_winter = int(month in (11, 12, 1, 2))
@@ -112,6 +129,35 @@ def _build_regressor_features(product_id: str, price: float, velocity_7: float, 
         rolling_7,
         rolling_30,
     ]])
+
+
+def _predict_velocity_with_cold_guard(
+    product_id: str,
+    price: float,
+    v7: float,
+    v14: float,
+    v30: float,
+    fallback_velocity: float,
+    cold_cap: float,
+    month_override: Optional[int] = None,
+) -> float:
+    """Predict daily velocity with a conservative cap when 30-day sales are zero."""
+    is_cold_stock = (v7 <= 0 and v14 <= 0 and v30 <= 0)
+    predicted = fallback_velocity
+    if _demand_model is not None:
+        try:
+            feats = _build_regressor_features(
+                product_id, price, v7, v14, v7, v30, month_override=month_override
+            )
+            raw = float(_demand_model.predict(feats)[0])
+            if raw > 0:
+                predicted = raw
+        except Exception as ex:
+            logger.warning("Regressor predict failed for %s: %s", product_id, ex)
+
+    if is_cold_stock:
+        return min(predicted, cold_cap)
+    return predicted
 
 
 def _build_classifier_features(product_id: str, price: float, velocity_7: float, velocity_14: float,
@@ -210,18 +256,12 @@ def get_demand_forecast(org_id: str, branch_id: Optional[str] = None, runout_day
             if days_left > runout_days:
                 continue  # not an alert
 
-            # Predict with regressor
-            predicted_velocity = velocity
-            if _demand_model is not None:
-                try:
-                    feats = _build_regressor_features(
-                        pid, info["mrp"], v7, v14, v7, v30
-                    )
-                    predicted_velocity = float(_demand_model.predict(feats)[0])
-                    if predicted_velocity <= 0:
-                        predicted_velocity = velocity
-                except Exception as ex:
-                    logger.warning("Regressor predict failed for %s: %s", pid, ex)
+            # Predict with regressor (capped at 0.25/day for zero-sales cold stock)
+            predicted_velocity = _predict_velocity_with_cold_guard(
+                pid, info["mrp"], v7, v14, v30,
+                fallback_velocity=velocity,
+                cold_cap=0.25,
+            )
 
             # Risk classification
             risk_label = "Warning"
@@ -303,23 +343,18 @@ def get_expiry_risk_predictions(org_id: str, branch_id: Optional[str] = None,
             v30 = _sales_velocity(org_id, branch_id, pid, days=30)
             base_velocity = v30 if v30 > 0 else 0.01
 
-            # Regressor prediction
-            predicted_velocity = base_velocity
-            if _demand_model is not None:
-                try:
-                    mrp = float(b.mrp or b.product.mrp or 0)
-                    feats = _build_regressor_features(pid, mrp, v7, v14, v7, v30)
-                    predicted_velocity = float(_demand_model.predict(feats)[0])
-                    if predicted_velocity <= 0:
-                        predicted_velocity = base_velocity
-                except Exception as ex:
-                    logger.warning("Regressor failed for batch %s: %s", b.id, ex)
+            # Regressor prediction (capped at 0.05/day for zero-sales cold stock)
+            mrp = float(b.mrp or b.product.mrp or 0)
+            predicted_velocity = _predict_velocity_with_cold_guard(
+                pid, mrp, v7, v14, v30,
+                fallback_velocity=base_velocity,
+                cold_cap=0.05,
+            )
 
             # Risk classification
             risk_label = "Warning"
             if _risk_model is not None:
                 try:
-                    mrp = float(b.mrp or b.product.mrp or 0)
                     clf_feats = _build_classifier_features(
                         pid, mrp, v7, v14, v7, v30, current_stock, days_to_expiry
                     )
@@ -330,6 +365,12 @@ def get_expiry_risk_predictions(org_id: str, branch_id: Optional[str] = None,
 
             will_sell = predicted_velocity * days_to_expiry
             projected_unsold = max(0, current_stock - will_sell)
+
+            # Domain guardrail: ensure near-expiry batches with projected unsold units are escalated
+            if projected_unsold > 0 and days_to_expiry <= 15:
+                risk_label = "Critical"
+            elif projected_unsold > 0 and days_to_expiry <= 45 and risk_label == "Healthy":
+                risk_label = "Warning"
             purchase_rate = float(b.purchase_rate or b.mrp or 0)
             estimated_loss = round(projected_unsold * purchase_rate, 2)
 
@@ -426,8 +467,6 @@ def get_seasonal_surge_plan(
     target_season = "winter" if str(season).lower() == "winter" else "monsoon"
 
     sim_month = 7 if target_season == "monsoon" else 12
-    sim_is_monsoon = 1 if target_season == "monsoon" else 0
-    sim_is_winter = 1 if target_season == "winter" else 0
 
     batch_q = (
         db.session.query(Batch)
@@ -445,9 +484,11 @@ def get_seasonal_surge_plan(
     for b in batch_q.all():
         pid = str(b.product_id)
         if pid not in stock_by_product:
+            cat_slug = b.product.category.slug if b.product and b.product.category else ""
             stock_by_product[pid] = {
                 "product_id": pid,
                 "product_name": b.product.name if b.product else pid,
+                "category_slug": cat_slug,
                 "current_stock": 0,
                 "mrp": float(b.mrp or (b.product.mrp if b.product else 0) or 0),
                 "supplier_id": str(b.supplier_id) if b.supplier_id else None,
@@ -455,9 +496,9 @@ def get_seasonal_surge_plan(
             }
         stock_by_product[pid]["current_stock"] += b.quantity
 
-    today = date.today()
-    day_of_week = today.weekday()
-    is_weekend = int(day_of_week >= 5)
+    # Compare target season against an off-season neutral month (April)
+    neutral_month = 4
+    cat_multipliers = SEASONAL_CATEGORY_MULTIPLIERS.get(target_season, {})
 
     surge_items: List[Dict[str, Any]] = []
     for pid, info in stock_by_product.items():
@@ -466,20 +507,12 @@ def get_seasonal_surge_plan(
             v14 = _sales_velocity(org_id, branch_id, pid, days=14)
             v30 = _sales_velocity(org_id, branch_id, pid, days=30)
 
-            base_feats = _build_regressor_features(pid, info["mrp"], v7, v14, v7, v30)
-            sim_feats = np.array([[
-                _product_code(pid),
-                info["mrp"],
-                day_of_week,
-                sim_month,
-                is_weekend,
-                sim_is_monsoon,
-                sim_is_winter,
-                v7,
-                v14,
-                v7,
-                v30,
-            ]])
+            base_feats = _build_regressor_features(
+                pid, info["mrp"], v7, v14, v7, v30, month_override=neutral_month
+            )
+            sim_feats = _build_regressor_features(
+                pid, info["mrp"], v7, v14, v7, v30, month_override=sim_month
+            )
 
             if _demand_model is not None:
                 baseline_vel = max(0.05, float(_demand_model.predict(base_feats)[0]))
@@ -487,6 +520,9 @@ def get_seasonal_surge_plan(
             else:
                 baseline_vel = max(0.05, v30)
                 seasonal_vel = baseline_vel * (1.25 if target_season == "monsoon" else 1.2)
+
+            cat_mult = cat_multipliers.get(info["category_slug"], 1.0)
+            seasonal_vel *= cat_mult
 
             surge_pct = round(((seasonal_vel - baseline_vel) / max(baseline_vel, 0.05)) * 100, 1)
             pre_season_order_qty = max(0, int(seasonal_vel * 30 - info["current_stock"]))

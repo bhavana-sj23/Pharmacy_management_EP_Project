@@ -422,7 +422,7 @@ export const PrescriptionsPage: React.FC = () => {
       {/* View Rx Details Modal */}
       {selectedRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-xl w-full p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-xl w-full p-5 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
               <div>
                 <h3 className="font-semibold text-lg text-slate-900 dark:text-white flex items-center gap-2">

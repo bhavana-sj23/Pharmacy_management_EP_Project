@@ -973,7 +973,7 @@ export const POSPage: React.FC = () => {
       {/* Checkout Payment Modal */}
       {showCheckoutModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-5 animate-in fade-in max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Complete Payment</h3>
@@ -1331,7 +1331,7 @@ export const POSPage: React.FC = () => {
       {/* Cash Register Shift Modal */}
       {showRegisterModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">Cash Register Shift Reconciliation</h3>
               <button onClick={() => setShowRegisterModal(false)} className="text-slate-400 hover:text-slate-600">
@@ -1416,7 +1416,7 @@ export const POSPage: React.FC = () => {
       {/* Sales Return Modal */}
       {showReturnModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center pb-2 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">Sales Return & Credit Note</h3>
               <button onClick={() => setShowReturnModal(false)} className="text-slate-400 hover:text-slate-600">

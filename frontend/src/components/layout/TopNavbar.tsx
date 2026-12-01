@@ -149,10 +149,10 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
         <div className="hidden sm:block h-6 w-px bg-slate-200"></div>
 
         {/* User Profile Dropdown */}
-        <div className="relative">
+        <div className="relative flex items-center gap-1">
           <button
             onClick={() => setIsUserDropdownOpen(!isUserDropdownOpen)}
-            className="flex items-center space-x-2.5 text-left rounded-lg p-1 hover:bg-slate-50 transition-colors"
+            className="flex items-center space-x-2 text-left rounded-lg p-1 hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <div className="w-8 h-8 rounded-full bg-slate-800 text-white flex items-center justify-center font-bold text-xs uppercase shadow-sm">
               {user?.full_name?.charAt(0) || 'U'}
@@ -165,11 +165,21 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
                 {user?.role?.display_name || user?.role?.name || 'Cashier'}
               </div>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+          </button>
+
+          {/* Direct 1-tap Sign Out button on Mobile */}
+          <button
+            onClick={logout}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className="sm:hidden p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 border border-rose-200/80 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
           </button>
 
           {isUserDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
+            <div className="absolute right-0 mt-2 w-[min(14rem,calc(100vw-1.5rem))] rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
               <div className="px-4 py-3">
                 <p className="text-xs text-slate-500">Signed in as</p>
                 <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>

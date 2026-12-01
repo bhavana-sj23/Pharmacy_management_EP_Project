@@ -1,12 +1,60 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
+interface FloatingCapsuleItem {
+  mesh: THREE.Group;
+  basePos: THREE.Vector3;
+  baseRot: THREE.Euler;
+  phase: number;
+  floatSpeed: number;
+  floatAmp: number;
+  rotSpeed: THREE.Vector3;
+  radialAmp: number;
+  radialSpeed: number;
+  parallaxFactor: number;
+}
+
+interface OrbitalTraveler {
+  group: THREE.Group;
+  trail: THREE.Mesh[];
+  radiusX: number;
+  radiusY: number;
+  speed: number;
+  phase: number;
+  spinSpeed: THREE.Vector3;
+}
+
 /**
- * Unique interactive 3D Pharmacy animation for the HomePage hero:
- *  - Central sculpted 3D Emerald & Pearl Medical Cross
- *  - Orbiting Double-Helix of glossy 2-tone capsules & molecular spheres
- *  - Glowing gyroscopic orbital rings + floating micro-particles
- *  - Responsive ResizeObserver + touch/mouse interactive tilt
+ * Create a 2D medical cross shape centered at (0, 0) for 3D extrusion with bevels.
+ */
+function createCrossShape(armLength: number, armWidth: number): THREE.Shape {
+  const halfL = armLength / 2;
+  const halfW = armWidth / 2;
+  const shape = new THREE.Shape();
+
+  shape.moveTo(-halfW, halfL);
+  shape.lineTo(halfW, halfL);
+  shape.lineTo(halfW, halfW);
+  shape.lineTo(halfL, halfW);
+  shape.lineTo(halfL, -halfW);
+  shape.lineTo(halfW, -halfW);
+  shape.lineTo(halfW, -halfL);
+  shape.lineTo(-halfW, -halfL);
+  shape.lineTo(-halfW, -halfW);
+  shape.lineTo(-halfL, -halfW);
+  shape.lineTo(-halfL, halfW);
+  shape.lineTo(-halfW, halfW);
+  shape.closePath();
+
+  return shape;
+}
+
+/**
+ * Interactive 3D Pharmacy Core visualization:
+ *  - Bevelled 3D emerald & pearl medical cross with breathing & subtle glow
+ *  - Independently animated glossy capsules with smooth easing & parallax
+ *  - Dynamic elliptical 3D orbital rings with capsules/nodes & fading trails
+ *  - Multi-layer depth-based emerald & cyan particle field
  */
 export const HomePharmacy3D: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -18,7 +66,11 @@ export const HomePharmacy3D: React.FC = () => {
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
     } catch {
       setWebglFallback(true);
       return;
@@ -29,12 +81,12 @@ export const HomePharmacy3D: React.FC = () => {
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 0.2, 8.2);
+    camera.position.set(0, 0.15, 8.6);
 
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.18;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -43,95 +95,128 @@ export const HomePharmacy3D: React.FC = () => {
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // Materials
-    const emeraldMat = new THREE.MeshStandardMaterial({
+    // -------------------------------------------------------------------------
+    // Materials (glassy clearcoat & subtle emissive accents)
+    // -------------------------------------------------------------------------
+    const emeraldCoreMat = new THREE.MeshPhysicalMaterial({
       color: 0x10b981,
-      roughness: 0.18,
-      metalness: 0.35,
-      emissive: 0x065f46,
-      emissiveIntensity: 0.28,
+      roughness: 0.16,
+      metalness: 0.28,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.12,
+      emissive: 0x059669,
+      emissiveIntensity: 0.32,
     });
 
-    const pearlMat = new THREE.MeshStandardMaterial({
+    const pearlInlayMat = new THREE.MeshPhysicalMaterial({
       color: 0xf8fafc,
-      roughness: 0.22,
-      metalness: 0.12,
+      roughness: 0.18,
+      metalness: 0.1,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.14,
     });
 
-    const skyMat = new THREE.MeshStandardMaterial({
+    const cyanGlassMat = new THREE.MeshPhysicalMaterial({
       color: 0x0ea5e9,
-      roughness: 0.15,
-      metalness: 0.45,
-      emissive: 0x0369a1,
-      emissiveIntensity: 0.3,
+      roughness: 0.12,
+      metalness: 0.35,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.35,
     });
 
-    const ringMat = new THREE.MeshStandardMaterial({
+    const emeraldCapMat = new THREE.MeshPhysicalMaterial({
+      color: 0x10b981,
+      roughness: 0.14,
+      metalness: 0.25,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+      emissive: 0x047857,
+      emissiveIntensity: 0.25,
+    });
+
+    const emeraldRingMat = new THREE.MeshStandardMaterial({
       color: 0x34d399,
       emissive: 0x10b981,
-      emissiveIntensity: 0.7,
+      emissiveIntensity: 0.75,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.65,
       roughness: 0.2,
       metalness: 0.6,
     });
 
-    const skyRingMat = new THREE.MeshStandardMaterial({
+    const cyanRingMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
-      emissiveIntensity: 0.7,
+      emissiveIntensity: 0.75,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.5,
       roughness: 0.2,
       metalness: 0.6,
     });
 
-    // 1. Central 3D Medical Cross (layered emerald core + pearl rim bars)
+    // -------------------------------------------------------------------------
+    // 1. Central 3D Bevelled Medical Cross Core
+    // -------------------------------------------------------------------------
     const crossGroup = new THREE.Group();
-    const vBarGeo = new THREE.BoxGeometry(0.68, 2.05, 0.42);
-    const hBarGeo = new THREE.BoxGeometry(2.05, 0.68, 0.42);
-    const vBar = new THREE.Mesh(vBarGeo, emeraldMat);
-    const hBar = new THREE.Mesh(hBarGeo, emeraldMat);
 
-    // Subtle pearl accent inlays on front/back
-    const vInlayGeo = new THREE.BoxGeometry(0.32, 1.65, 0.48);
-    const hInlayGeo = new THREE.BoxGeometry(1.65, 0.32, 0.48);
-    const vInlay = new THREE.Mesh(vInlayGeo, pearlMat);
-    const hInlay = new THREE.Mesh(hInlayGeo, pearlMat);
+    const outerCrossShape = createCrossShape(1.95, 0.64);
+    const outerCrossGeo = new THREE.ExtrudeGeometry(outerCrossShape, {
+      depth: 0.3,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.07,
+      bevelSegments: 4,
+    });
+    outerCrossGeo.center();
 
-    crossGroup.add(vBar, hBar, vInlay, hInlay);
-    rootGroup.add(crossGroup);
+    const innerCrossShape = createCrossShape(1.5, 0.28);
+    const innerCrossGeo = new THREE.ExtrudeGeometry(innerCrossShape, {
+      depth: 0.38,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.035,
+      bevelSegments: 3,
+    });
+    innerCrossGeo.center();
 
-    // 2. Gyroscopic Orbital Rings
-    const ring1Geo = new THREE.TorusGeometry(1.95, 0.03, 16, 96);
-    const ring1 = new THREE.Mesh(ring1Geo, ringMat);
-    ring1.rotation.x = Math.PI / 3;
-    ring1.rotation.y = Math.PI / 5;
-    rootGroup.add(ring1);
+    const outerCrossMesh = new THREE.Mesh(outerCrossGeo, emeraldCoreMat);
+    const innerCrossMesh = new THREE.Mesh(innerCrossGeo, pearlInlayMat);
+    crossGroup.add(outerCrossMesh, innerCrossMesh);
 
-    const ring2Geo = new THREE.TorusGeometry(2.45, 0.022, 16, 96);
-    const ring2 = new THREE.Mesh(ring2Geo, skyRingMat);
-    ring2.rotation.x = -Math.PI / 3.5;
-    ring2.rotation.z = Math.PI / 4;
-    rootGroup.add(ring2);
-
-    // 3. Molecular Double-Helix of Mini Capsules & Spheres
-    const helixGroup = new THREE.Group();
-    const miniCylGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.22, 20);
-    const miniCapTopGeo = new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-    const miniCapBotGeo = new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    const sphereNodeGeo = new THREE.SphereGeometry(0.16, 20, 20);
-    const bondGeo = new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10);
-
-    const bondMat = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
+    // Subtle glowing halo ring hugging the core
+    const coreHaloGeo = new THREE.TorusGeometry(1.42, 0.02, 16, 80);
+    const coreHaloMat = new THREE.MeshStandardMaterial({
+      color: 0x6ee7b7,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.85,
       transparent: true,
       opacity: 0.45,
-      roughness: 0.3,
-      metalness: 0.5,
     });
+    const coreHalo = new THREE.Mesh(coreHaloGeo, coreHaloMat);
+    coreHalo.rotation.x = Math.PI / 2.3;
+    crossGroup.add(coreHalo);
 
-    const createMiniCapsule = (topMat: THREE.Material, botMat: THREE.Material) => {
+    rootGroup.add(crossGroup);
+
+    // -------------------------------------------------------------------------
+    // Shared Mini-Capsule Factory
+    // -------------------------------------------------------------------------
+    const miniCylGeo = new THREE.CylinderGeometry(0.135, 0.135, 0.22, 24);
+    const miniCapTopGeo = new THREE.SphereGeometry(0.135, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+    const miniCapBotGeo = new THREE.SphereGeometry(
+      0.135,
+      24,
+      14,
+      0,
+      Math.PI * 2,
+      Math.PI / 2,
+      Math.PI / 2
+    );
+    const miniBandGeo = new THREE.TorusGeometry(0.138, 0.012, 10, 32);
+
+    const createMiniCapsule = (topMat: THREE.Material, botMat: THREE.Material, scale = 1) => {
       const cap = new THREE.Group();
       const tCyl = new THREE.Mesh(miniCylGeo, topMat);
       tCyl.position.y = 0.11;
@@ -143,116 +228,249 @@ export const HomePharmacy3D: React.FC = () => {
       const bDome = new THREE.Mesh(miniCapBotGeo, botMat);
       bDome.position.y = -0.22;
 
-      cap.add(tCyl, tDome, bCyl, bDome);
+      const band = new THREE.Mesh(miniBandGeo, cyanRingMat);
+      band.rotation.x = Math.PI / 2;
+
+      cap.add(tCyl, tDome, bCyl, bDome, band);
+      cap.scale.setScalar(scale);
       return cap;
     };
 
-    const steps = 12;
-    const radius = 2.75;
-    const heightSpan = 4.4;
+    // -------------------------------------------------------------------------
+    // 2. Independently Floating Medicine Capsules (smooth easing + separation)
+    // -------------------------------------------------------------------------
+    const floatingCapsules: FloatingCapsuleItem[] = [];
+    const capsuleSpecs = [
+      { r: 2.55, angle: 0.35, y: 1.35, scale: 1.05, top: emeraldCapMat, radAmp: 0.28, parallax: 0.22 },
+      { r: 2.85, angle: 1.45, y: -1.15, scale: 0.92, top: cyanGlassMat, radAmp: 0.22, parallax: 0.32 },
+      { r: 2.45, angle: 2.65, y: 0.85, scale: 0.98, top: emeraldCapMat, radAmp: 0.32, parallax: 0.18 },
+      { r: 2.95, angle: 3.75, y: -0.65, scale: 1.1, top: cyanGlassMat, radAmp: 0.2, parallax: 0.28 },
+      { r: 2.65, angle: 4.85, y: 1.55, scale: 0.86, top: emeraldCapMat, radAmp: 0.26, parallax: 0.35 },
+      { r: 2.75, angle: 5.7, y: -1.45, scale: 0.95, top: cyanGlassMat, radAmp: 0.24, parallax: 0.24 },
+      { r: 3.15, angle: 0.95, y: -0.15, scale: 0.82, top: emeraldCapMat, radAmp: 0.18, parallax: 0.38 },
+      { r: 3.05, angle: 4.2, y: 0.3, scale: 0.88, top: cyanGlassMat, radAmp: 0.2, parallax: 0.3 },
+    ];
 
-    for (let i = 0; i < steps; i++) {
-      const t = i / (steps - 1);
-      const angle = t * Math.PI * 2.2;
-      const y = (t - 0.5) * heightSpan;
+    capsuleSpecs.forEach((spec, idx) => {
+      const mesh = createMiniCapsule(spec.top, pearlInlayMat, spec.scale);
+      const basePos = new THREE.Vector3(
+        Math.cos(spec.angle) * spec.r,
+        spec.y,
+        Math.sin(spec.angle) * spec.r
+      );
+      const baseRot = new THREE.Euler(idx * 0.6, idx * 0.9, idx * 0.4);
+      mesh.position.copy(basePos);
+      mesh.rotation.copy(baseRot);
+      rootGroup.add(mesh);
 
-      const x1 = Math.cos(angle) * radius;
-      const z1 = Math.sin(angle) * radius;
-      const x2 = Math.cos(angle + Math.PI) * radius;
-      const z2 = Math.sin(angle + Math.PI) * radius;
-
-      const capA = createMiniCapsule(i % 2 === 0 ? emeraldMat : skyMat, pearlMat);
-      capA.position.set(x1, y, z1);
-      capA.rotation.z = angle * 0.7;
-      capA.rotation.x = 0.5;
-      helixGroup.add(capA);
-
-      const nodeB = new THREE.Mesh(sphereNodeGeo, i % 2 === 0 ? skyMat : emeraldMat);
-      nodeB.position.set(x2, y, z2);
-      helixGroup.add(nodeB);
-
-      // Subtle connecting bond every 3rd step
-      if (i % 3 === 0) {
-        const p1 = new THREE.Vector3(x1, y, z1);
-        const p2 = new THREE.Vector3(x2, y, z2);
-        const dist = p1.distanceTo(p2);
-        const bond = new THREE.Mesh(bondGeo, bondMat);
-        bond.scale.y = dist;
-        bond.position.copy(p1).add(p2).multiplyScalar(0.5);
-        bond.quaternion.setFromUnitVectors(
-          new THREE.Vector3(0, 1, 0),
-          p2.clone().sub(p1).normalize()
-        );
-        helixGroup.add(bond);
-      }
-    }
-    helixGroup.rotation.z = -0.22;
-    rootGroup.add(helixGroup);
-
-    // 4. Floating Molecular Particles
-    const particleCount = 48;
-    const particleGeo = new THREE.BufferGeometry();
-    const particlePos = new Float32Array(particleCount * 3);
-    for (let i = 0; i < particleCount * 3; i += 3) {
-      particlePos[i] = (Math.random() - 0.5) * 8;
-      particlePos[i + 1] = (Math.random() - 0.5) * 6;
-      particlePos[i + 2] = (Math.random() - 0.5) * 5;
-    }
-    particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePos, 3));
-    const particleMat = new THREE.PointsMaterial({
-      color: 0x10b981,
-      size: 0.08,
-      transparent: true,
-      opacity: 0.65,
+      floatingCapsules.push({
+        mesh,
+        basePos,
+        baseRot,
+        phase: idx * 1.17,
+        floatSpeed: 0.75 + (idx % 4) * 0.18,
+        floatAmp: 0.16 + (idx % 3) * 0.05,
+        rotSpeed: new THREE.Vector3(
+          0.22 + (idx % 3) * 0.08,
+          0.32 + ((idx + 1) % 3) * 0.1,
+          0.18 + ((idx + 2) % 3) * 0.07
+        ),
+        radialAmp: spec.radAmp,
+        radialSpeed: 0.55 + (idx % 3) * 0.15,
+        parallaxFactor: spec.parallax,
+      });
     });
-    const particles = new THREE.Points(particleGeo, particleMat);
-    scene.add(particles);
 
-    // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 1.35));
+    // -------------------------------------------------------------------------
+    // 3. Dynamic Elliptical 3D Orbital System + Glowing Trails
+    // -------------------------------------------------------------------------
+    const orbitGroup1 = new THREE.Group();
+    orbitGroup1.rotation.set(Math.PI / 3.1, Math.PI / 6, 0.15);
+    rootGroup.add(orbitGroup1);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    const orbitRing1Geo = new THREE.TorusGeometry(2.15, 0.018, 16, 110);
+    const orbitRing1 = new THREE.Mesh(orbitRing1Geo, emeraldRingMat);
+    orbitRing1.scale.set(1.18, 0.84, 1); // Elliptical 3D path
+    orbitGroup1.add(orbitRing1);
+
+    const orbitGroup2 = new THREE.Group();
+    orbitGroup2.rotation.set(-Math.PI / 3.4, -Math.PI / 7, Math.PI / 4.2);
+    rootGroup.add(orbitGroup2);
+
+    const orbitRing2Geo = new THREE.TorusGeometry(2.55, 0.015, 16, 110);
+    const orbitRing2 = new THREE.Mesh(orbitRing2Geo, cyanRingMat);
+    orbitRing2.scale.set(1.24, 0.8, 1); // Distinct elliptical 3D path
+    orbitGroup2.add(orbitRing2);
+
+    const orbitalTravelers: OrbitalTraveler[] = [];
+    const trailSphereGeo = new THREE.SphereGeometry(0.055, 12, 12);
+    const nodeSphereGeo = new THREE.SphereGeometry(0.14, 20, 20);
+
+    const addOrbitalTraveler = (
+      parentGroup: THREE.Group,
+      radiusX: number,
+      radiusY: number,
+      speed: number,
+      phase: number,
+      isCapsule: boolean,
+      trailColor: number
+    ) => {
+      const traveler = isCapsule
+        ? createMiniCapsule(emeraldCapMat, pearlInlayMat, 0.72)
+        : new THREE.Group();
+      if (!isCapsule) {
+        traveler.add(new THREE.Mesh(nodeSphereGeo, cyanGlassMat));
+      }
+      parentGroup.add(traveler);
+
+      const trail: THREE.Mesh[] = [];
+      const trailCount = 7;
+      for (let i = 0; i < trailCount; i++) {
+        const opacity = 0.55 * (1 - i / trailCount);
+        const tMat = new THREE.MeshBasicMaterial({
+          color: trailColor,
+          transparent: true,
+          opacity,
+        });
+        const tMesh = new THREE.Mesh(trailSphereGeo, tMat);
+        tMesh.scale.setScalar(1 - i * 0.1);
+        parentGroup.add(tMesh);
+        trail.push(tMesh);
+      }
+
+      orbitalTravelers.push({
+        group: traveler,
+        trail,
+        radiusX,
+        radiusY,
+        speed,
+        phase,
+        spinSpeed: new THREE.Vector3(0.7, 1.0, 0.5),
+      });
+    };
+
+    // Orbit 1 travelers (emerald ring)
+    addOrbitalTraveler(orbitGroup1, 2.15 * 1.18, 2.15 * 0.84, 0.65, 0.0, true, 0x34d399);
+    addOrbitalTraveler(orbitGroup1, 2.15 * 1.18, 2.15 * 0.84, 0.65, Math.PI, false, 0x34d399);
+
+    // Orbit 2 travelers (cyan ring, reverse direction)
+    addOrbitalTraveler(orbitGroup2, 2.55 * 1.24, 2.55 * 0.8, -0.48, 0.8, true, 0x38bdf8);
+    addOrbitalTraveler(orbitGroup2, 2.55 * 1.24, 2.55 * 0.8, -0.48, 0.8 + Math.PI, false, 0x38bdf8);
+
+    // -------------------------------------------------------------------------
+    // 4. Multi-Layer Depth-Based Emerald & Cyan Particle Effects
+    // -------------------------------------------------------------------------
+    interface ParticleLayer {
+      points: THREE.Points;
+      speedY: number;
+      speedRot: number;
+    }
+    const particleLayers: ParticleLayer[] = [];
+
+    const createParticleLayer = (
+      count: number,
+      color: number,
+      size: number,
+      opacity: number,
+      spreadX: number,
+      spreadY: number,
+      spreadZ: number,
+      speedY: number,
+      speedRot: number
+    ) => {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i += 3) {
+        pos[i] = (Math.random() - 0.5) * spreadX;
+        pos[i + 1] = (Math.random() - 0.5) * spreadY;
+        pos[i + 2] = (Math.random() - 0.5) * spreadZ;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        color,
+        size,
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const points = new THREE.Points(geo, mat);
+      scene.add(points);
+      particleLayers.push({ points, speedY, speedRot });
+    };
+
+    createParticleLayer(36, 0x34d399, 0.06, 0.65, 8.5, 6.2, 4.5, 0.14, 0.05);
+    createParticleLayer(28, 0x38bdf8, 0.085, 0.5, 9.0, 6.5, 5.5, 0.1, -0.04);
+    createParticleLayer(18, 0xa7f3d0, 0.11, 0.35, 7.5, 5.5, 3.5, 0.18, 0.07);
+
+    // -------------------------------------------------------------------------
+    // 5. Studio Lighting (ambient + hemisphere + directional + soft point glow)
+    // -------------------------------------------------------------------------
+    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
+
+    const hemiLight = new THREE.HemisphereLight(0xd1fae5, 0x0f172a, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
     keyLight.position.set(5, 7, 6);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.6);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.75);
     rimLight.position.set(-6, -4, 4);
     scene.add(rimLight);
 
-    const glowLight = new THREE.PointLight(0x10b981, 2.4, 10);
-    glowLight.position.set(0, 0, 2.5);
-    scene.add(glowLight);
+    const coreLight = new THREE.PointLight(0x10b981, 2.6, 11);
+    coreLight.position.set(0, 0, 2.4);
+    scene.add(coreLight);
 
-    // Pointer / Touch Tilt
-    let targetRotX = 0.12;
+    // -------------------------------------------------------------------------
+    // 6. Mouse & Touch Parallax Interaction
+    // -------------------------------------------------------------------------
+    let mouseNX = 0;
+    let mouseNY = 0;
+    let smoothNX = 0;
+    let smoothNY = 0;
+    let targetRotX = 0.1;
     let targetRotY = 0.0;
 
     const updateTilt = (clientX: number, clientY: number) => {
       const rect = container.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const nx = ((clientX - rect.left) / rect.width - 0.5) * 2;
-      const ny = ((clientY - rect.top) / rect.height - 0.5) * 2;
-      targetRotY = nx * 0.45;
-      targetRotX = -ny * 0.3 + 0.12;
+      mouseNX = THREE.MathUtils.clamp(((clientX - rect.left) / rect.width - 0.5) * 2, -1, 1);
+      mouseNY = THREE.MathUtils.clamp(((clientY - rect.top) / rect.height - 0.5) * 2, -1, 1);
+      targetRotY = mouseNX * 0.42;
+      targetRotX = -mouseNY * 0.28 + 0.1;
     };
 
-    const onPointerMove = (e: PointerEvent) => updateTilt(e.clientX, e.clientY);
-    const onPointerLeave = () => {
-      targetRotX = 0.12;
+    const resetTilt = () => {
+      mouseNX = 0;
+      mouseNY = 0;
+      targetRotX = 0.1;
       targetRotY = 0.0;
     };
 
-    container.addEventListener('pointermove', onPointerMove);
-    container.addEventListener('pointerleave', onPointerLeave);
+    const onPointerMove = (e: PointerEvent) => updateTilt(e.clientX, e.clientY);
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length > 0) {
+        updateTilt(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
 
+    container.addEventListener('pointermove', onPointerMove);
+    container.addEventListener('pointerleave', resetTilt);
+    container.addEventListener('pointercancel', resetTilt);
+    container.addEventListener('touchmove', onTouchMove, { passive: true });
+    container.addEventListener('touchend', resetTilt);
+
+    // -------------------------------------------------------------------------
     // Responsive ResizeObserver
+    // -------------------------------------------------------------------------
     const handleResize = () => {
       if (!container) return;
       const w = container.clientWidth || 320;
       const h = container.clientHeight || 300;
       camera.aspect = w / h;
-      // Pull camera back slightly on narrow mobile viewports so nothing clips
-      camera.position.z = w < 380 ? 9.4 : 8.2;
+      camera.position.z = w < 380 ? 9.8 : 8.6;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
@@ -261,25 +479,89 @@ export const HomePharmacy3D: React.FC = () => {
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
-    // Animation Loop
+    // -------------------------------------------------------------------------
+    // 60 FPS Continuous Animation Loop (pre-allocated scratch vector)
+    // -------------------------------------------------------------------------
     let animId = 0;
     const clock = new THREE.Clock();
+    const radialDir = new THREE.Vector3();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
 
-      crossGroup.rotation.y = t * 0.45;
-      crossGroup.position.y = Math.sin(t * 1.4) * 0.14;
+      // Smooth cursor parallax state
+      smoothNX += (mouseNX - smoothNX) * 0.06;
+      smoothNY += (mouseNY - smoothNY) * 0.06;
 
-      helixGroup.rotation.y = -t * 0.35;
-      ring1.rotation.z = t * 0.4;
-      ring2.rotation.y = -t * 0.3;
+      // Central Medical Core: slow rotation, floating & gentle breathing
+      crossGroup.rotation.y = t * 0.35;
+      crossGroup.position.y = Math.sin(t * 1.15) * 0.12;
+      const breathe = 1 + Math.sin(t * 1.65) * 0.028;
+      crossGroup.scale.setScalar(breathe);
+      coreHalo.rotation.z = t * 0.3;
+      coreLight.intensity = 2.4 + Math.sin(t * 1.65) * 0.35;
 
-      particles.rotation.y = t * 0.08;
+      // Independent floating capsules with smooth easing + radial separation + parallax
+      for (let i = 0; i < floatingCapsules.length; i++) {
+        const c = floatingCapsules[i];
+        const floatY = Math.sin(t * c.floatSpeed + c.phase) * c.floatAmp;
+        const radialOffset = Math.sin(t * c.radialSpeed + c.phase * 1.3) * c.radialAmp;
 
-      rootGroup.rotation.x += (targetRotX - rootGroup.rotation.x) * 0.06;
-      rootGroup.rotation.y += (targetRotY - rootGroup.rotation.y) * 0.06;
+        radialDir.set(c.basePos.x, 0, c.basePos.z).normalize();
+
+        c.mesh.position.set(
+          c.basePos.x + radialDir.x * radialOffset + smoothNX * c.parallaxFactor,
+          c.basePos.y + floatY - smoothNY * c.parallaxFactor * 0.75,
+          c.basePos.z + radialDir.z * radialOffset
+        );
+
+        c.mesh.rotation.set(
+          c.baseRot.x + t * c.rotSpeed.x,
+          c.baseRot.y + t * c.rotSpeed.y,
+          c.baseRot.z + t * c.rotSpeed.z
+        );
+      }
+
+      // Dynamic elliptical orbital rings + traveling capsules/nodes with trails
+      orbitGroup1.rotation.z = t * 0.08;
+      orbitGroup2.rotation.z = Math.PI / 4.2 - t * 0.06;
+
+      for (let i = 0; i < orbitalTravelers.length; i++) {
+        const orb = orbitalTravelers[i];
+        const angle = t * orb.speed + orb.phase;
+        orb.group.position.set(
+          Math.cos(angle) * orb.radiusX,
+          Math.sin(angle) * orb.radiusY,
+          0
+        );
+        orb.group.rotation.set(
+          t * orb.spinSpeed.x,
+          t * orb.spinSpeed.y,
+          angle + Math.PI / 2
+        );
+
+        const dirSign = orb.speed >= 0 ? -1 : 1;
+        for (let j = 0; j < orb.trail.length; j++) {
+          const trailAngle = angle + dirSign * (j + 1) * 0.085;
+          orb.trail[j].position.set(
+            Math.cos(trailAngle) * orb.radiusX,
+            Math.sin(trailAngle) * orb.radiusY,
+            0
+          );
+        }
+      }
+
+      // Depth-based floating particles
+      for (let i = 0; i < particleLayers.length; i++) {
+        const layer = particleLayers[i];
+        layer.points.rotation.y = t * layer.speedRot;
+        layer.points.position.y = Math.sin(t * layer.speedY * 3.0 + i) * 0.22;
+      }
+
+      // Whole-scene responsive 3D tilt
+      rootGroup.rotation.x += (targetRotX - rootGroup.rotation.x) * 0.055;
+      rootGroup.rotation.y += (targetRotY - rootGroup.rotation.y) * 0.055;
 
       renderer.render(scene, camera);
     };
@@ -289,7 +571,10 @@ export const HomePharmacy3D: React.FC = () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
       container.removeEventListener('pointermove', onPointerMove);
-      container.removeEventListener('pointerleave', onPointerLeave);
+      container.removeEventListener('pointerleave', resetTilt);
+      container.removeEventListener('pointercancel', resetTilt);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', resetTilt);
 
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {

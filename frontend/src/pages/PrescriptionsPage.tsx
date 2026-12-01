@@ -490,7 +490,7 @@ export const PrescriptionsPage: React.FC = () => {
       {/* Add Prescription Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] flex flex-col">
+          <div className="bg-white dark:bg-slate-800 rounded-xl max-w-2xl w-full p-4 sm:p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-700">
               <h3 className="font-semibold text-lg text-slate-900 dark:text-white flex items-center gap-2">
                 <Plus className="h-5 w-5 text-emerald-600" />
@@ -541,7 +541,7 @@ export const PrescriptionsPage: React.FC = () => {
                       {patientMode === 'existing' ? (
                         <>
                           <UserPlus className="w-3.5 h-3.5" />
-                          <span>+ New Patient</span>
+                          <span>New Patient</span>
                         </>
                       ) : (
                         <>
@@ -609,7 +609,7 @@ export const PrescriptionsPage: React.FC = () => {
                       {doctorMode === 'existing' ? (
                         <>
                           <Plus className="w-3.5 h-3.5" />
-                          <span>+ New Doctor</span>
+                          <span>New Doctor</span>
                         </>
                       ) : (
                         <>
@@ -654,7 +654,7 @@ export const PrescriptionsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Rx Date</label>
                   <input
@@ -687,7 +687,7 @@ export const PrescriptionsPage: React.FC = () => {
               </div>
 
               {/* Repeatable & Refills */}
-              <div className="flex items-center gap-6 p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-200 dark:border-slate-700">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-6 p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg border border-slate-200 dark:border-slate-700">
                 <label className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 dark:text-slate-300 font-medium">
                   <input
                     type="checkbox"
@@ -715,11 +715,11 @@ export const PrescriptionsPage: React.FC = () => {
 
               {/* Items Section */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h4 className="font-semibold text-xs text-slate-500 uppercase tracking-wider">
                     Prescribed Medicines & Dosage
                   </h4>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={runSafetyCheck}
@@ -758,7 +758,7 @@ export const PrescriptionsPage: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <input
                           type="text"
@@ -817,7 +817,7 @@ export const PrescriptionsPage: React.FC = () => {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-700">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-4 border-t border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}

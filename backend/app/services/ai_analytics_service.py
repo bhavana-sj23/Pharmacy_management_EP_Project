@@ -8,7 +8,11 @@ Loads the two trained LightGBM models and provides:
   3. auto_generate_po()       – creates a draft PurchaseOrder via PurchaseOrderService.
 """
 import os
+import re
+import json
 import logging
+import urllib.request
+import urllib.error
 from datetime import date, timedelta, datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
@@ -712,3 +716,344 @@ def auto_create_transfer(
         },
         user=user,
     )
+
+
+# ---------------------------------------------------------------------------
+# 6. Pharmacy Assistant Chatbot (Live Store DB + Optional Gemini Free Tier)
+# ---------------------------------------------------------------------------
+
+def _extract_days(text: str, default: int = 30) -> int:
+    match = re.search(r"\b(\d{1,3})\s*(?:day|days|d)\b", text.lower())
+    if match:
+        return max(1, min(365, int(match.group(1))))
+    return default
+
+
+def _extract_medicine_query(text: str) -> str:
+    cleaned = re.sub(
+        r"(?i)\b(find|an|in-stock|in stock|substitute|substitutes|alternative|alternatives|generic|salt|for|of|check|price|mrp|stock|do we have|available|is|there|any)\b",
+        " ",
+        text,
+    )
+    cleaned = re.sub(r"[?!.,]+", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _today_sales_snapshot(org_id: str, branch_id: Optional[str] = None) -> Dict[str, Any]:
+    today = date.today()
+    q = db.session.query(
+        func.count(SalesInvoice.id),
+        func.coalesce(func.sum(SalesInvoice.total_amount), 0),
+        func.coalesce(func.sum(SalesInvoice.total_tax), 0),
+    ).filter(
+        SalesInvoice.organization_id == org_id,
+        func.date(SalesInvoice.invoice_date) == today,
+        SalesInvoice.status != "cancelled",
+    )
+    if branch_id:
+        q = q.filter(SalesInvoice.branch_id == branch_id)
+    count, total, gst = q.first() or (0, 0, 0)
+    return {
+        "bills_count": int(count or 0),
+        "total_sales": round(float(total or 0), 2),
+        "total_gst": round(float(gst or 0), 2),
+    }
+
+
+def _find_substitutes_in_stock(
+    org_id: str, branch_id: Optional[str], query_term: str
+) -> Dict[str, Any]:
+    if not query_term:
+        return {"matched": None, "salt": None, "substitutes": []}
+
+    matched = (
+        Product.query.filter(
+            Product.organization_id == org_id,
+            Product.is_active.is_(True),
+            Product.name.ilike(f"%{query_term}%"),
+        ).first()
+    )
+    if not matched:
+        matched = (
+            Product.query.filter(
+                Product.organization_id == org_id,
+                Product.is_active.is_(True),
+                Product.generic_name.ilike(f"%{query_term}%"),
+            ).first()
+        )
+
+    salt_source = (
+        (matched.generic_name or matched.composition) if matched else query_term
+    ) or query_term
+    salt_token = re.split(r"[+,/]", salt_source)[0].strip()
+
+    candidates = (
+        Product.query.filter(
+            Product.organization_id == org_id,
+            Product.is_active.is_(True),
+            db.or_(
+                Product.generic_name.ilike(f"%{salt_token}%"),
+                Product.composition.ilike(f"%{salt_token}%"),
+            ),
+        )
+        .limit(12)
+        .all()
+    )
+
+    subs = []
+    for prod in candidates:
+        if matched and prod.id == matched.id:
+            continue
+        bq = db.session.query(func.coalesce(func.sum(Batch.quantity), 0)).filter(
+            Batch.organization_id == org_id,
+            Batch.product_id == prod.id,
+            Batch.quantity > 0,
+            db.or_(Batch.expiry_date.is_(None), Batch.expiry_date > date.today()),
+        )
+        if branch_id:
+            bq = bq.filter(Batch.branch_id == branch_id)
+        avail = int(bq.scalar() or 0)
+        if avail > 0:
+            subs.append({
+                "name": prod.name,
+                "generic_name": prod.generic_name or "",
+                "mrp": float(prod.mrp or 0),
+                "available_qty": avail,
+                "unit": prod.unit or "Units",
+            })
+
+    return {
+        "matched": matched.name if matched else None,
+        "salt": salt_token,
+        "substitutes": subs[:5],
+    }
+
+
+def _call_gemini_free_tier(api_key: str, user_message: str, store_context: str) -> Optional[str]:
+    """Optional free-tier Gemini REST call grounded in live store data."""
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    prompt = (
+        "You are the Store Co-Pilot for Shree Vinayaka Medicals & General Store. "
+        "Answer the staff member's question concisely in plain, friendly English using ONLY "
+        "the live store data provided below. Format amounts in ₹. Never invent stock or sales numbers.\n\n"
+        f"LIVE STORE DATA:\n{store_context}\n\n"
+        f"STAFF QUESTION: {user_message}"
+    )
+    payload = json.dumps({
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 300},
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        candidates = data.get("candidates") or []
+        if candidates:
+            parts = (candidates[0].get("content") or {}).get("parts") or []
+            if parts and parts[0].get("text"):
+                return parts[0]["text"].strip()
+    except Exception as exc:
+        logger.warning("Gemini free-tier fallback triggered: %s", exc)
+    return None
+
+
+def ask_pharmacy_assistant(
+    org_id: str,
+    branch_id: Optional[str],
+    message: str,
+) -> Dict[str, Any]:
+    """
+    Answers natural-language pharmacy operations queries using live store data,
+    with optional Gemini free-tier phrasing when GEMINI_API_KEY is configured.
+    """
+    text = (message or "").strip()
+    if not text:
+        raise ValidationError("Message cannot be empty.")
+
+    lower = text.lower()
+    actions: List[Dict[str, str]] = []
+    deterministic_reply = ""
+    context_payload: Dict[str, Any] = {}
+
+    if any(k in lower for k in ("expir", "batch", "loss", "unsold")):
+        days = _extract_days(text, default=30)
+        risks = get_expiry_risk_predictions(org_id, branch_id, warning_days=days)
+        total_loss = round(sum(r["estimated_loss_amount"] for r in risks), 2)
+        top = risks[:5]
+        context_payload = {"expiry_window_days": days, "count": len(risks), "total_estimated_loss": total_loss, "top_batches": top}
+        if not risks:
+            deterministic_reply = f"No batches with active stock are expiring within the next {days} days."
+        else:
+            lines = [f"Found {len(risks)} batch(es) expiring within {days} days (est. at-risk value: ₹{total_loss:,.2f}):"]
+            for r in top:
+                lines.append(
+                    f"• {r['product_name']} (Batch {r['batch_number']}): {r['current_batch_stock']} units, "
+                    f"{r['days_to_expiry']}d left [{r['risk_label']}]"
+                )
+            deterministic_reply = "\n".join(lines)
+        actions = [
+            {"label": "Review Expiry & Batches", "path": "/batches"},
+            {"label": "Stock Transfers", "path": "/transfers"},
+        ]
+
+    elif any(k in lower for k in ("low", "stockout", "reorder", "shortage", "empty")):
+        alerts = get_demand_forecast(org_id, branch_id, runout_days=14)
+        top = alerts[:5]
+        context_payload = {"low_stock_alerts": len(alerts), "top_alerts": top}
+        if not alerts:
+            deterministic_reply = "All active medicine stock levels look healthy for the next 14 days."
+        else:
+            lines = [f"{len(alerts)} product(s) may run low within 14 days:"]
+            for a in top:
+                lines.append(
+                    f"• {a['product_name']}: {a['current_stock']} left (~{a['days_left']}d), "
+                    f"suggested order: {a['recommended_order_qty']}"
+                )
+            deterministic_reply = "\n".join(lines)
+        actions = [
+            {"label": "Open AI Co-Pilot & Auto-PO", "path": "/"},
+            {"label": "Purchases & Receiving", "path": "/purchases"},
+        ]
+
+    elif any(k in lower for k in ("sale", "revenue", "today", "bill", "gst", "earning")):
+        snap = _today_sales_snapshot(org_id, branch_id)
+        context_payload = {"today_sales": snap}
+        deterministic_reply = (
+            f"Today's Sales Summary ({date.today().strftime('%d %b %Y')}):\n"
+            f"• Bills Generated: {snap['bills_count']}\n"
+            f"• Total Revenue: ₹{snap['total_sales']:,.2f}\n"
+            f"• GST Collected: ₹{snap['total_gst']:,.2f}"
+        )
+        actions = [
+            {"label": "Open POS Billing", "path": "/pos"},
+            {"label": "View Sales Reports", "path": "/reports"},
+        ]
+
+    elif any(k in lower for k in ("substitute", "alternative", "generic", "salt", "replace", "instead")):
+        term = _extract_medicine_query(text)
+        sub_info = _find_substitutes_in_stock(org_id, branch_id, term)
+        context_payload = sub_info
+        subs = sub_info["substitutes"]
+        if not term:
+            deterministic_reply = "Tell me the medicine name (e.g. 'Find substitute for Augmentin 625') and I'll check in-stock alternatives."
+        elif not subs:
+            deterministic_reply = (
+                f"No other in-stock substitutes were found for '{sub_info['matched'] or term}' "
+                f"(salt: {sub_info['salt']})."
+            )
+        else:
+            lines = [
+                f"In-stock substitutes for {sub_info['matched'] or term} (Salt: {sub_info['salt']}):"
+            ]
+            for s in subs:
+                lines.append(f"• {s['name']} — ₹{s['mrp']:.2f} ({s['available_qty']} {s['unit']} in stock)")
+            deterministic_reply = "\n".join(lines)
+        actions = [
+            {"label": "Open POS Billing", "path": "/pos"},
+            {"label": "Browse Inventory", "path": "/inventory"},
+        ]
+
+    elif any(k in lower for k in ("monsoon", "winter", "season", "surge")):
+        target_season = "winter" if "winter" in lower else "monsoon"
+        items = get_seasonal_surge_plan(org_id, branch_id, season=target_season, limit=5)
+        context_payload = {"season": target_season, "top_items": items}
+        if not items:
+            deterministic_reply = f"No {target_season} seasonal forecast items are available yet."
+        else:
+            lines = [f"Top {target_season.capitalize()} demand movers to stock up on:"]
+            for it in items:
+                lines.append(
+                    f"• {it['product_name']}: {it['surge_pct']:+.1f}% lift "
+                    f"(Stock: {it['current_stock']}, Suggested pre-order: {it['pre_season_order_qty']})"
+                )
+            deterministic_reply = "\n".join(lines)
+        actions = [{"label": "View Seasonal Planner", "path": "/"}]
+
+    elif any(k in lower for k in ("transfer", "rebalance", "branch")):
+        recs = get_rebalancing_recommendations(org_id, warning_days=90)[:5]
+        context_payload = {"rebalance_recommendations": recs}
+        if not recs:
+            deterministic_reply = "No urgent inter-branch stock transfers are needed right now."
+        else:
+            lines = [f"Found {len(recs)} smart branch transfer suggestion(s):"]
+            for r in recs:
+                lines.append(
+                    f"• Move {r['recommended_transfer_qty']} of {r['product_name']} "
+                    f"({r['source_branch_name']} → {r['destination_branch_name']}, saves ₹{r['estimated_savings']})"
+                )
+            deterministic_reply = "\n".join(lines)
+        actions = [{"label": "Go to Stock Transfers", "path": "/transfers"}]
+
+    else:
+        term = _extract_medicine_query(text)
+        matched_prods = []
+        if term and len(term) >= 2:
+            matched_prods = (
+                Product.query.filter(
+                    Product.organization_id == org_id,
+                    Product.is_active.is_(True),
+                    db.or_(
+                        Product.name.ilike(f"%{term}%"),
+                        Product.generic_name.ilike(f"%{term}%"),
+                    ),
+                )
+                .limit(5)
+                .all()
+            )
+        if matched_prods:
+            prod_rows = []
+            lines = [f"Catalog matches for '{term}':"]
+            for prod in matched_prods:
+                bq = db.session.query(func.coalesce(func.sum(Batch.quantity), 0)).filter(
+                    Batch.organization_id == org_id,
+                    Batch.product_id == prod.id,
+                    Batch.quantity > 0,
+                )
+                if branch_id:
+                    bq = bq.filter(Batch.branch_id == branch_id)
+                avail = int(bq.scalar() or 0)
+                prod_rows.append({"name": prod.name, "mrp": float(prod.mrp or 0), "available_qty": avail})
+                lines.append(f"• {prod.name} — MRP ₹{float(prod.mrp or 0):.2f} ({avail} {prod.unit or 'units'} in stock)")
+            context_payload = {"catalog_matches": prod_rows}
+            deterministic_reply = "\n".join(lines)
+            actions = [
+                {"label": "Open POS Billing", "path": "/pos"},
+                {"label": "Inventory & Stock", "path": "/inventory"},
+            ]
+        else:
+            snap = _today_sales_snapshot(org_id, branch_id)
+            context_payload = {"today_sales": snap}
+            deterministic_reply = (
+                "I'm your Pharmacy Co-Pilot. You can ask me:\n"
+                "• \"Which batches expire in 15 days?\"\n"
+                "• \"What's low in stock today?\"\n"
+                "• \"Show today's sales summary\"\n"
+                "• \"Find substitute for Augmentin 625\"\n"
+                "• \"Show monsoon demand forecast\""
+            )
+            actions = [
+                {"label": "Open POS Billing", "path": "/pos"},
+                {"label": "Expiry & Batches", "path": "/batches"},
+            ]
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    powered_by = "live-store-engine"
+    final_reply = deterministic_reply
+    if api_key:
+        ai_text = _call_gemini_free_tier(api_key, text, json.dumps(context_payload, default=str))
+        if ai_text:
+            final_reply = ai_text
+            powered_by = "gemini-free-tier"
+
+    return {
+        "reply": final_reply,
+        "actions": actions,
+        "powered_by": powered_by,
+    }

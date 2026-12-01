@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
 import { CommandPalette } from './CommandPalette';
+import { PharmacyChatbot } from './PharmacyChatbot';
 import { useAuth } from '../../context/AuthContext';
 
 export const AppLayout: React.FC = () => {
@@ -53,6 +54,9 @@ export const AppLayout: React.FC = () => {
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
       />
+
+      {/* Floating Pharmacy Assistant Chatbot */}
+      <PharmacyChatbot />
     </div>
   );
 };

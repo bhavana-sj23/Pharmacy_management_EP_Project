@@ -618,3 +618,14 @@ export interface RebalanceRecommendation {
   estimated_savings: number;
   risk_label: string;
 }
+
+export interface ChatAction {
+  label: string;
+  path: string;
+}
+
+export interface ChatResponse {
+  reply: string;
+  actions: ChatAction[];
+  powered_by: string;
+}

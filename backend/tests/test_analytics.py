@@ -310,3 +310,31 @@ def test_model_handles_zero_sales_cold_stock(client, owner_token):
         assert isinstance(vel, (int, float)), "Velocity must be a number"
         assert vel >= 0, f"Zero-sales product must have non-negative velocity, got {vel}"
         assert not (vel != vel), "Velocity must not be NaN"  # NaN != NaN
+
+
+def test_pharmacy_assistant_chat_endpoint(client, owner_token):
+    # Validation: empty message
+    bad = client.post(
+        "/api/v1/analytics/chat",
+        json={"message": "   "},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert bad.status_code == 400
+
+    queries = [
+        ("Which batches expire in 15 days?", "/batches"),
+        ("What's low in stock today?", "/"),
+        ("Show today's sales summary.", "/pos"),
+        ("Find an in-stock substitute for Augmentin 625.", "/pos"),
+    ]
+    for q, expected_path in queries:
+        res = client.post(
+            "/api/v1/analytics/chat",
+            json={"message": q},
+            headers={"Authorization": f"Bearer {owner_token}"},
+        )
+        assert res.status_code == 200
+        data = res.get_json()
+        assert isinstance(data.get("reply"), str) and len(data["reply"]) > 0
+        assert isinstance(data.get("actions"), list)
+        assert any(a.get("path") == expected_path for a in data["actions"])

@@ -493,4 +493,10 @@ export const analyticsApi = {
       '/api/v1/analytics/auto-transfer',
       data
     ),
+
+  chat: (message: string, branchId?: string) =>
+    api.post<import('../types').ChatResponse>('/api/v1/analytics/chat', {
+      message,
+      branch_id: branchId,
+    }),
 };

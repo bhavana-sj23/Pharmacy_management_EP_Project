@@ -12,6 +12,7 @@ from app.services.ai_analytics_service import (
     get_seasonal_surge_plan,
     get_rebalancing_recommendations,
     auto_create_transfer,
+    ask_pharmacy_assistant,
 )
 from app.utils.decorators import get_current_user, permission_required
 from app.utils.errors import ValidationError
@@ -173,3 +174,25 @@ def auto_transfer_route():
 
     transfer = auto_create_transfer(user.organization_id, src, dest, batch_id, qty, user=user)
     return jsonify({"transfer": transfer, "message": "Draft transfer created successfully"}), 201
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/analytics/chat
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/chat", methods=["POST"])
+@jwt_required()
+def pharmacy_assistant_chat():
+    """
+    Staff & Store Co-Pilot chatbot endpoint.
+    Body: { message: string, branch_id?: string }
+    """
+    user = get_current_user()
+    data = request.get_json() or {}
+    message = (data.get("message") or "").strip()
+    branch_id = data.get("branch_id") or user.branch_id
+
+    if not message:
+        return jsonify({"error": "message is required"}), 400
+
+    result = ask_pharmacy_assistant(user.organization_id, branch_id, message)
+    return jsonify(result), 200

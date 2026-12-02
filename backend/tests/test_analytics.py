@@ -326,6 +326,7 @@ def test_pharmacy_assistant_chat_endpoint(client, owner_token):
         ("What's low in stock today?", "/"),
         ("Show today's sales summary.", "/pos"),
         ("Find an in-stock substitute for Augmentin 625.", "/pos"),
+        ("may i know inventory stock", "/inventory"),
     ]
     for q, expected_path in queries:
         res = client.post(

@@ -760,6 +760,48 @@ def _today_sales_snapshot(org_id: str, branch_id: Optional[str] = None) -> Dict[
     }
 
 
+def _inventory_overview_snapshot(org_id: str, branch_id: Optional[str] = None) -> Dict[str, Any]:
+    products = Product.query.filter_by(organization_id=org_id, is_active=True).all()
+    stock_rows = (
+        db.session.query(Batch.product_id, func.coalesce(func.sum(Batch.quantity), 0))
+        .filter(
+            Batch.organization_id == org_id,
+            Batch.quantity > 0,
+            db.or_(Batch.expiry_date.is_(None), Batch.expiry_date > date.today()),
+        )
+    )
+    if branch_id:
+        stock_rows = stock_rows.filter(Batch.branch_id == branch_id)
+    qty_by_pid = {str(pid): int(qty or 0) for pid, qty in stock_rows.group_by(Batch.product_id).all()}
+
+    items_summary = []
+    out_of_stock = 0
+    low_stock = 0
+    total_units = 0
+    for p in products:
+        qty = qty_by_pid.get(str(p.id), 0)
+        total_units += qty
+        if qty == 0:
+            out_of_stock += 1
+        elif qty <= (p.reorder_level or 0):
+            low_stock += 1
+        items_summary.append({
+            "name": p.name,
+            "qty": qty,
+            "unit": p.unit or "Units",
+            "mrp": float(p.mrp or 0),
+        })
+
+    items_summary.sort(key=lambda x: x["qty"], reverse=True)
+    return {
+        "total_products": len(products),
+        "total_units": total_units,
+        "out_of_stock_count": out_of_stock,
+        "low_stock_count": low_stock,
+        "top_stocked": items_summary[:6],
+    }
+
+
 def _find_substitutes_in_stock(
     org_id: str, branch_id: Optional[str], query_term: str
 ) -> Dict[str, Any]:
@@ -990,6 +1032,25 @@ def ask_pharmacy_assistant(
                 )
             deterministic_reply = "\n".join(lines)
         actions = [{"label": "Go to Stock Transfers", "path": "/transfers"}]
+
+    elif any(k in lower for k in ("inventory", "catalog", "all stock", "total stock")) or (
+        "stock" in lower and not any(k in lower for k in ("low", "out", "substitute"))
+    ):
+        inv = _inventory_overview_snapshot(org_id, branch_id)
+        context_payload = {"inventory_overview": inv}
+        lines = [
+            f"Inventory Stock Overview ({inv['total_products']} active products, {inv['total_units']:,} total units):",
+            f"• Low Stock: {inv['low_stock_count']} | Out of Stock: {inv['out_of_stock_count']}",
+        ]
+        if inv["top_stocked"]:
+            lines.append("Top stocked items:")
+            for it in inv["top_stocked"][:5]:
+                lines.append(f"• {it['name']}: {it['qty']} {it['unit']} (MRP ₹{it['mrp']:.2f})")
+        deterministic_reply = "\n".join(lines)
+        actions = [
+            {"label": "Browse Inventory & Stock", "path": "/inventory"},
+            {"label": "Open POS Billing", "path": "/pos"},
+        ]
 
     else:
         term = _extract_medicine_query(text)

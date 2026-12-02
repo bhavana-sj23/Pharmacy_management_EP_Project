@@ -494,9 +494,14 @@ export const analyticsApi = {
       data
     ),
 
-  chat: (message: string, branchId?: string) =>
+  chat: (
+    message: string,
+    branchId?: string,
+    history?: { role: 'user' | 'assistant'; text: string }[]
+  ) =>
     api.post<import('../types').ChatResponse>('/api/v1/analytics/chat', {
       message,
       branch_id: branchId,
+      history,
     }),
 };

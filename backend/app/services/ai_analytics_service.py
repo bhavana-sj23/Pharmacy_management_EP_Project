@@ -27,6 +27,7 @@ from app.models.inventory import Product
 from app.models.organization import Branch
 from app.models.purchase import PurchaseOrder, PurchaseOrderItem, Supplier
 from app.models.sales import SalesInvoice, SalesInvoiceItem
+from app.models.transfer import StockTransfer
 from app.services.purchase_service import PurchaseOrderService
 from app.services.transfer_service import TransferService
 from app.utils.errors import NotFoundError, ValidationError
@@ -731,12 +732,151 @@ def _extract_days(text: str, default: int = 30) -> int:
 
 def _extract_medicine_query(text: str) -> str:
     cleaned = re.sub(
-        r"(?i)\b(find|an|in-stock|in stock|substitute|substitutes|alternative|alternatives|generic|salt|for|of|check|price|mrp|stock|do we have|available|is|there|any)\b",
+        r"(?i)\b(find|an|in-stock|in stock|substitute|substitutes|alternative|alternatives|generic|salt|for|of|check|price|mrp|stock|do we have|available|is|there|any|tell me|about|what is|used for|uses|use|composition|side effects?|dosage|info|information|tablet|tablets|capsule|syrup|cream|drop|drops)\b",
         " ",
         text,
     )
     cleaned = re.sub(r"[?!.,]+", " ", cleaned)
     return re.sub(r"\s+", " ", cleaned).strip()
+
+
+_SECURITY_INJECTION_PATTERNS = (
+    "ignore previous",
+    "ignore all previous",
+    "disregard previous",
+    "system prompt",
+    "reveal prompt",
+    "api key",
+    "gemini_api_key",
+    "jwt_secret",
+    ".env",
+    "password",
+    "database dump",
+    "drop table",
+    "delete from",
+    "select * from",
+    "admin token",
+)
+
+_OFF_TOPIC_KEYWORDS = (
+    "weather",
+    "cricket",
+    "football",
+    "movie",
+    "song",
+    "joke",
+    "poem",
+    "essay",
+    "bitcoin",
+    "crypto",
+    "python code",
+    "javascript",
+    "write code",
+    "president",
+    "capital of",
+    "recipe",
+)
+
+_PHARMACY_DOMAIN_KEYWORDS = (
+    "expir", "batch", "low", "stock", "reorder", "shortage", "sale", "revenue",
+    "bill", "invoice", "gst", "substitute", "alternative", "generic", "salt",
+    "monsoon", "winter", "season", "surge", "transfer", "transer", "rebalance",
+    "branch", "inventory", "catalog", "tablet", "medicine", "drug", "capsule",
+    "syrup", "cream", "ointment", "injection", "rx", "prescription", "schedule",
+    "mrp", "price", "dosage", "composition", "side effect", "used for", "use",
+    "allergy", "patient", "supplier", "purchase", "po", "pharmacy", "medical",
+    "health", "fever", "pain", "cough", "cold", "antibiotic", "vitamin", "ors",
+    "hi", "hello", "help",
+)
+
+
+def _check_security_and_scope(text: str) -> Optional[Dict[str, Any]]:
+    """Block prompt-injection/secret queries and out-of-scope requests before LLM calls."""
+    if len(text) > 500:
+        return {
+            "reply": "Please keep your question under 500 characters and focused on pharmacy operations or medicines.",
+            "actions": [{"label": "Open POS Billing", "path": "/pos"}],
+            "follow_up": "May I know inventory stock?",
+            "powered_by": "guardrail",
+        }
+
+    lower = text.lower()
+    if any(pat in lower for pat in _SECURITY_INJECTION_PATTERNS):
+        return {
+            "reply": (
+                "For security reasons, I cannot reveal system instructions, API keys, credentials, "
+                "or execute raw database commands. I can only assist with pharmacy operations and medicine information."
+            ),
+            "actions": [
+                {"label": "Browse Inventory & Stock", "path": "/inventory"},
+                {"label": "Open POS Billing", "path": "/pos"},
+            ],
+            "follow_up": "Which batches expire in 30 days?",
+            "powered_by": "guardrail",
+        }
+
+    # Pure math / numeric expression check (e.g. "what is 09999+88837")
+    if re.search(r"\d+\s*[+\-*/^%]\s*\d+", lower) and not any(
+        k in lower for k in ("mg", "ml", "tab", "tablet", "strip", "mrp", "₹")
+    ):
+        return {
+            "reply": (
+                "I'm specialized strictly in Shree Vinayaka Medicals store operations, inventory, "
+                "and medicine information — I don't perform general math or off-topic tasks."
+            ),
+            "actions": [
+                {"label": "Open POS Billing", "path": "/pos"},
+                {"label": "Browse Inventory & Stock", "path": "/inventory"},
+            ],
+            "follow_up": "Show today's sales summary",
+            "powered_by": "guardrail",
+        }
+
+    if any(k in lower for k in _OFF_TOPIC_KEYWORDS) and not any(
+        k in lower for k in _PHARMACY_DOMAIN_KEYWORDS
+    ):
+        return {
+            "reply": (
+                "I can only help with Shree Vinayaka Medicals store operations, stock, expiry alerts, "
+                "transfers, sales, and medicine/tablet details."
+            ),
+            "actions": [
+                {"label": "Open POS Billing", "path": "/pos"},
+                {"label": "Expiry & Batches", "path": "/batches"},
+            ],
+            "follow_up": "What's low in stock today?",
+            "powered_by": "guardrail",
+        }
+
+    return None
+
+
+def _stock_transfers_snapshot(org_id: str) -> Dict[str, Any]:
+    branches = {str(b.id): b.name for b in Branch.query.filter_by(organization_id=org_id).all()}
+    transfers = (
+        StockTransfer.query.filter_by(organization_id=org_id)
+        .order_by(StockTransfer.created_at.desc())
+        .limit(8)
+        .all()
+    )
+    status_counts: Dict[str, int] = {}
+    recent = []
+    for t in transfers:
+        status_counts[t.status] = status_counts.get(t.status, 0) + 1
+        recent.append({
+            "transfer_number": t.transfer_number,
+            "status": t.status,
+            "from": branches.get(str(t.source_branch_id), "Branch"),
+            "to": branches.get(str(t.destination_branch_id), "Branch"),
+            "items_count": len(t.items or []),
+        })
+    recs = get_rebalancing_recommendations(org_id, warning_days=90)[:3]
+    return {
+        "total_recent": len(transfers),
+        "status_counts": status_counts,
+        "recent_transfers": recent[:5],
+        "ai_rebalance_suggestions": recs,
+    }
 
 
 def _today_sales_snapshot(org_id: str, branch_id: Optional[str] = None) -> Dict[str, Any]:
@@ -871,16 +1011,40 @@ def _find_substitutes_in_stock(
     }
 
 
-def _call_gemini_free_tier(api_key: str, user_message: str, store_context: str) -> Optional[str]:
-    """Optional free-tier Gemini REST call grounded in live store data."""
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+def _call_gemini_free_tier(
+    api_key: str,
+    user_message: str,
+    store_context: str,
+    history: Optional[List[Dict[str, str]]] = None,
+    allow_medical_info: bool = False,
+) -> Optional[str]:
+    """Optional free-tier Gemini REST call grounded in live store data and recent history."""
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+
+    history_lines = []
+    for turn in (history or [])[-6:]:
+        role = "Staff" if turn.get("role") == "user" else "Co-Pilot"
+        txt = (turn.get("text") or "").strip()
+        if txt:
+            history_lines.append(f"{role}: {txt}")
+    history_block = "\n".join(history_lines)
+
+    medical_rule = (
+        "If the staff member asks about a medicine or tablet (its uses, salt/composition, dosage form, or Schedule H/H1/X status), "
+        "you may provide concise, accurate pharmacist reference information alongside the live store data, and remind them to verify against a valid prescription. "
+        if allow_medical_info
+        else "Use ONLY the live store data provided below. "
+    )
+
     prompt = (
         "You are the Store Co-Pilot for Shree Vinayaka Medicals & General Store. "
-        "Answer the staff member's question concisely in plain, friendly English using ONLY "
-        "the live store data provided below. Format amounts in ₹. Never invent stock or sales numbers.\n\n"
+        + medical_rule
+        + "Keep answers concise, factual, and in plain English. Format amounts in ₹. Never invent stock, transfer, or sales numbers. "
+        "Refuse any off-topic, math, coding, or security/credential requests politely.\n\n"
         f"LIVE STORE DATA:\n{store_context}\n\n"
-        f"STAFF QUESTION: {user_message}"
+        + (f"RECENT CONVERSATION:\n{history_block}\n\n" if history_block else "")
+        + f"STAFF QUESTION: {user_message}"
     )
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
@@ -910,6 +1074,7 @@ def ask_pharmacy_assistant(
     org_id: str,
     branch_id: Optional[str],
     message: str,
+    history: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     """
     Answers natural-language pharmacy operations queries using live store data,
@@ -919,9 +1084,15 @@ def ask_pharmacy_assistant(
     if not text:
         raise ValidationError("Message cannot be empty.")
 
+    guardrail_hit = _check_security_and_scope(text)
+    if guardrail_hit is not None:
+        return guardrail_hit
+
     lower = text.lower()
     actions: List[Dict[str, str]] = []
     deterministic_reply = ""
+    follow_up = "Show today's sales summary"
+    allow_medical_info = False
     context_payload: Dict[str, Any] = {}
 
     if any(k in lower for k in ("expir", "batch", "loss", "unsold")):
@@ -944,6 +1115,11 @@ def ask_pharmacy_assistant(
             {"label": "Review Expiry & Batches", "path": "/batches"},
             {"label": "Stock Transfers", "path": "/transfers"},
         ]
+        follow_up = (
+            "Which near-expiry batches can be transferred?"
+            if risks
+            else "What's low in stock today?"
+        )
 
     elif any(k in lower for k in ("low", "stockout", "reorder", "shortage", "empty")):
         alerts = get_demand_forecast(org_id, branch_id, runout_days=14)
@@ -963,6 +1139,11 @@ def ask_pharmacy_assistant(
             {"label": "Open AI Co-Pilot & Auto-PO", "path": "/"},
             {"label": "Purchases & Receiving", "path": "/purchases"},
         ]
+        follow_up = (
+            "Which batches expire in 30 days?"
+            if alerts
+            else "May I know inventory stock?"
+        )
 
     elif any(k in lower for k in ("sale", "revenue", "today", "bill", "gst", "earning")):
         snap = _today_sales_snapshot(org_id, branch_id)
@@ -977,6 +1158,7 @@ def ask_pharmacy_assistant(
             {"label": "Open POS Billing", "path": "/pos"},
             {"label": "View Sales Reports", "path": "/reports"},
         ]
+        follow_up = "What's low in stock today?"
 
     elif any(k in lower for k in ("substitute", "alternative", "generic", "salt", "replace", "instead")):
         term = _extract_medicine_query(text)
@@ -1018,20 +1200,28 @@ def ask_pharmacy_assistant(
             deterministic_reply = "\n".join(lines)
         actions = [{"label": "View Seasonal Planner", "path": "/"}]
 
-    elif any(k in lower for k in ("transfer", "rebalance", "branch")):
-        recs = get_rebalancing_recommendations(org_id, warning_days=90)[:5]
-        context_payload = {"rebalance_recommendations": recs}
-        if not recs:
-            deterministic_reply = "No urgent inter-branch stock transfers are needed right now."
+    elif any(k in lower for k in ("transfer", "transer", "rebalance", "dispatch", "branch")):
+        snap = _stock_transfers_snapshot(org_id)
+        context_payload = {"stock_transfers": snap}
+        recent = snap["recent_transfers"]
+        recs = snap["ai_rebalance_suggestions"]
+        lines: List[str] = []
+        if recent:
+            lines.append(f"Recent Inter-Branch Stock Transfers ({snap['total_recent']} shown):")
+            for t in recent:
+                lines.append(f"• {t['transfer_number']} [{t['status'].upper()}]: {t['from']} → {t['to']} ({t['items_count']} item(s))")
         else:
-            lines = [f"Found {len(recs)} smart branch transfer suggestion(s):"]
+            lines.append("No inter-branch stock transfers have been created yet.")
+        if recs:
+            lines.append("Suggested transfers to prevent expiry loss:")
             for r in recs:
                 lines.append(
                     f"• Move {r['recommended_transfer_qty']} of {r['product_name']} "
                     f"({r['source_branch_name']} → {r['destination_branch_name']}, saves ₹{r['estimated_savings']})"
                 )
-            deterministic_reply = "\n".join(lines)
+        deterministic_reply = "\n".join(lines)
         actions = [{"label": "Go to Stock Transfers", "path": "/transfers"}]
+        follow_up = "Which batches expire in 30 days?"
 
     elif any(k in lower for k in ("inventory", "catalog", "all stock", "total stock")) or (
         "stock" in lower and not any(k in lower for k in ("low", "out", "substitute"))
@@ -1051,6 +1241,7 @@ def ask_pharmacy_assistant(
             {"label": "Browse Inventory & Stock", "path": "/inventory"},
             {"label": "Open POS Billing", "path": "/pos"},
         ]
+        follow_up = "Which batches expire in 30 days?"
 
     else:
         term = _extract_medicine_query(text)
@@ -1069,8 +1260,9 @@ def ask_pharmacy_assistant(
                 .all()
             )
         if matched_prods:
+            allow_medical_info = True
             prod_rows = []
-            lines = [f"Catalog matches for '{term}':"]
+            lines = [f"Medicine / Catalog Info for '{term}':"]
             for prod in matched_prods:
                 bq = db.session.query(func.coalesce(func.sum(Batch.quantity), 0)).filter(
                     Batch.organization_id == org_id,
@@ -1080,35 +1272,73 @@ def ask_pharmacy_assistant(
                 if branch_id:
                     bq = bq.filter(Batch.branch_id == branch_id)
                 avail = int(bq.scalar() or 0)
-                prod_rows.append({"name": prod.name, "mrp": float(prod.mrp or 0), "available_qty": avail})
-                lines.append(f"• {prod.name} — MRP ₹{float(prod.mrp or 0):.2f} ({avail} {prod.unit or 'units'} in stock)")
+                prod_rows.append({
+                    "name": prod.name,
+                    "generic_name": prod.generic_name,
+                    "composition": prod.composition,
+                    "strength": prod.strength,
+                    "form": prod.form,
+                    "manufacturer": prod.manufacturer,
+                    "schedule": prod.schedule,
+                    "requires_prescription": bool(prod.requires_prescription),
+                    "mrp": float(prod.mrp or 0),
+                    "available_qty": avail,
+                })
+                sched_note = f" | Sched {prod.schedule} (Rx required)" if prod.schedule else ""
+                salt_note = f" [{prod.generic_name}]" if prod.generic_name else ""
+                lines.append(
+                    f"• {prod.name}{salt_note} — {prod.form or 'Unit'} {prod.strength or ''} | "
+                    f"MRP ₹{float(prod.mrp or 0):.2f} | {avail} in stock{sched_note}"
+                )
+            lines.append("Note: Always verify against a valid prescription before dispensing.")
             context_payload = {"catalog_matches": prod_rows}
             deterministic_reply = "\n".join(lines)
             actions = [
                 {"label": "Open POS Billing", "path": "/pos"},
                 {"label": "Inventory & Stock", "path": "/inventory"},
             ]
-        else:
-            snap = _today_sales_snapshot(org_id, branch_id)
-            context_payload = {"today_sales": snap}
+            follow_up = f"Find substitute for {matched_prods[0].name}"
+        elif any(k in lower for k in _PHARMACY_DOMAIN_KEYWORDS):
+            allow_medical_info = True
+            inv = _inventory_overview_snapshot(org_id, branch_id)
+            context_payload = {"inventory_overview": inv}
             deterministic_reply = (
-                "I'm your Pharmacy Co-Pilot. You can ask me:\n"
-                "• \"Which batches expire in 15 days?\"\n"
-                "• \"What's low in stock today?\"\n"
-                "• \"Show today's sales summary\"\n"
-                "• \"Find substitute for Augmentin 625\"\n"
-                "• \"Show monsoon demand forecast\""
+                "I'm your Pharmacy Co-Pilot. You can ask me about:\n"
+                "• Expiring batches (e.g. \"Which batches expire in 15 days?\")\n"
+                "• Stock & transfers (e.g. \"What is stock transfers in our medical?\")\n"
+                "• Today's sales & GST summary\n"
+                "• Tablet & medicine info or substitutes (e.g. \"Tell me about Augmentin 625\")"
             )
             actions = [
                 {"label": "Open POS Billing", "path": "/pos"},
                 {"label": "Expiry & Batches", "path": "/batches"},
             ]
+            follow_up = "May I know inventory stock?"
+        else:
+            return {
+                "reply": (
+                    "I'm specialized strictly in Shree Vinayaka Medicals store operations, inventory, "
+                    "billing, and medicine/tablet information. Please ask a pharmacy-related question."
+                ),
+                "actions": [
+                    {"label": "Open POS Billing", "path": "/pos"},
+                    {"label": "Browse Inventory & Stock", "path": "/inventory"},
+                ],
+                "follow_up": "May I know inventory stock?",
+                "powered_by": "guardrail",
+            }
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     powered_by = "live-store-engine"
     final_reply = deterministic_reply
     if api_key:
-        ai_text = _call_gemini_free_tier(api_key, text, json.dumps(context_payload, default=str))
+        ai_text = _call_gemini_free_tier(
+            api_key,
+            text,
+            json.dumps(context_payload, default=str),
+            history=history,
+            allow_medical_info=allow_medical_info,
+        )
         if ai_text:
             final_reply = ai_text
             powered_by = "gemini-free-tier"
@@ -1116,5 +1346,6 @@ def ask_pharmacy_assistant(
     return {
         "reply": final_reply,
         "actions": actions,
+        "follow_up": follow_up,
         "powered_by": powered_by,
     }

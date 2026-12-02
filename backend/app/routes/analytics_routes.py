@@ -190,9 +190,10 @@ def pharmacy_assistant_chat():
     data = request.get_json() or {}
     message = (data.get("message") or "").strip()
     branch_id = data.get("branch_id") or user.branch_id
+    history = data.get("history") if isinstance(data.get("history"), list) else None
 
     if not message:
         return jsonify({"error": "message is required"}), 400
 
-    result = ask_pharmacy_assistant(user.organization_id, branch_id, message)
+    result = ask_pharmacy_assistant(user.organization_id, branch_id, message, history=history)
     return jsonify(result), 200

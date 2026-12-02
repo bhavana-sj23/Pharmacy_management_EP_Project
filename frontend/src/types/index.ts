@@ -627,5 +627,6 @@ export interface ChatAction {
 export interface ChatResponse {
   reply: string;
   actions: ChatAction[];
+  follow_up?: string;
   powered_by: string;
 }

@@ -8,9 +8,19 @@ import {
   Loader2,
   MessageSquare,
   RotateCcw,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { analyticsApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import {
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
+  speakText,
+  stopSpeaking,
+} from '../../lib/voice';
 import type { ChatAction } from '../../types';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -49,9 +59,21 @@ export const PharmacyChatbot: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_WELCOME]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
+  const speechSupported = isSpeechRecognitionSupported();
+  const ttsSupported = isSpeechSynthesisSupported();
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort?.();
+      stopSpeaking();
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen && scrollRef.current) {
@@ -85,6 +107,9 @@ export const PharmacyChatbot: React.FC = () => {
           followUp: res.follow_up,
         },
       ]);
+      if (autoSpeak) {
+        speakText(res.reply);
+      }
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -102,6 +127,47 @@ export const PharmacyChatbot: React.FC = () => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     sendMessage(input);
+  };
+
+  const handleToggleVoice = () => {
+    if (isListening) {
+      recognitionRef.current?.stop?.();
+      setIsListening(false);
+      return;
+    }
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    stopSpeaking();
+    let finalTranscript = '';
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => setIsListening(true);
+    recognition.onresult = (event: any) => {
+      const text = Array.from(event.results)
+        .map((r: any) => r[0]?.transcript || '')
+        .join(' ')
+        .trim();
+      setInput(text);
+      const last = event.results[event.results.length - 1];
+      if (last?.isFinal) {
+        finalTranscript = text;
+      }
+    };
+    recognition.onerror = () => setIsListening(false);
+    recognition.onend = () => {
+      setIsListening(false);
+      if (finalTranscript.trim()) {
+        sendMessage(finalTranscript.trim());
+      }
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
   };
 
   const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
@@ -136,9 +202,32 @@ export const PharmacyChatbot: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              {ttsSupported && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !autoSpeak;
+                    setAutoSpeak(next);
+                    if (!next) stopSpeaking();
+                  }}
+                  className={cn(
+                    'p-1.5 rounded-lg transition cursor-pointer',
+                    autoSpeak
+                      ? 'bg-white/25 text-white'
+                      : 'text-emerald-100 hover:text-white hover:bg-white/15'
+                  )}
+                  title={autoSpeak ? 'Mute voice replies' : 'Read replies aloud'}
+                  aria-label={autoSpeak ? 'Mute voice replies' : 'Read replies aloud'}
+                >
+                  {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setMessages([INITIAL_WELCOME])}
+                onClick={() => {
+                  stopSpeaking();
+                  setMessages([INITIAL_WELCOME]);
+                }}
                 className="p-1.5 rounded-lg text-emerald-100 hover:text-white hover:bg-white/15 transition cursor-pointer"
                 title="Reset conversation"
                 aria-label="Reset conversation"
@@ -147,7 +236,10 @@ export const PharmacyChatbot: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={() => {
+                  stopSpeaking();
+                  setIsOpen(false);
+                }}
                 className="p-1.5 rounded-lg text-emerald-100 hover:text-white hover:bg-white/15 transition cursor-pointer"
                 aria-label="Close assistant"
               >
@@ -179,6 +271,18 @@ export const PharmacyChatbot: React.FC = () => {
                 >
                   {msg.text}
                 </div>
+
+                {msg.role === 'assistant' && ttsSupported && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(msg.text)}
+                    className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400 hover:text-emerald-700 px-1 cursor-pointer"
+                    title="Read aloud"
+                  >
+                    <Volume2 className="w-3 h-3" />
+                    <span>Listen</span>
+                  </button>
+                )}
 
                 {msg.role === 'assistant' && msg.actions && msg.actions.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 max-w-[92%]">
@@ -234,16 +338,37 @@ export const PharmacyChatbot: React.FC = () => {
           {/* Input Bar */}
           <form
             onSubmit={handleSubmit}
-            className="p-2.5 border-t border-slate-200 bg-white flex items-center gap-2 shrink-0"
+            className="p-2.5 border-t border-slate-200 bg-white flex items-center gap-1.5 shrink-0"
           >
             <input
               type="text"
               maxLength={500}
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about tablets, expiry, stock, transfers..."
+              placeholder={
+                isListening
+                  ? 'Listening… speak your question...'
+                  : 'Ask about tablets, expiry, stock, transfers...'
+              }
               className="flex-1 min-w-0 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
             />
+            {speechSupported && (
+              <button
+                type="button"
+                onClick={handleToggleVoice}
+                disabled={sending}
+                title={isListening ? 'Stop listening' : 'Speak question'}
+                aria-label={isListening ? 'Stop listening' : 'Speak question'}
+                className={cn(
+                  'h-8 w-8 rounded-lg border flex items-center justify-center shrink-0 transition cursor-pointer',
+                  isListening
+                    ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                    : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border-slate-200'
+                )}
+              >
+                {isListening ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+              </button>
+            )}
             <Button
               type="submit"
               size="sm"

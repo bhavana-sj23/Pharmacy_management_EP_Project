@@ -24,6 +24,12 @@ import {
 } from 'lucide-react';
 import { inventoryApi, batchApi, posApi, orgApi } from '../services/api';
 import { buildWhatsAppUrl, formatWhatsAppInvoiceMessage } from '../lib/whatsapp';
+import {
+  isSpeechRecognitionSupported,
+  parseVoiceCartCommand,
+  speakText,
+  stopSpeaking,
+} from '../lib/voice';
 import type { Product, Batch, SalesInvoice, CashRegisterSession } from '../types';
 
 interface CartItem {
@@ -47,16 +53,16 @@ export const POSPage: React.FC = () => {
   const [substituteBanner, setSubstituteBanner] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
   const [selectedIndex] = useState(0);
 
-  const speechSupported =
-    typeof window !== 'undefined' &&
-    Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+  const speechSupported = isSpeechRecognitionSupported();
 
   useEffect(() => {
     return () => {
       recognitionRef.current?.abort?.();
+      stopSpeaking();
     };
   }, []);
 
@@ -206,7 +212,7 @@ export const POSPage: React.FC = () => {
   }, [searchQuery]);
 
   // Add Product to Cart with FEFO Auto-allocation
-  const addProductToCart = async (product: Product) => {
+  const addProductToCart = async (product: Product, qtyToAdd = 1): Promise<boolean> => {
     try {
       // Fetch in-stock FEFO batches
       const batchRes = await batchApi.getFefoBatches(product.id);
@@ -214,27 +220,32 @@ export const POSPage: React.FC = () => {
 
       if (!batches || batches.length === 0) {
         alert(`Cannot add '${product.name}': No in-stock non-expired batch available.`);
-        return;
+        return false;
       }
 
+      const safeQty = Math.max(1, qtyToAdd);
       // Check if product already exists in cart with same batch
       const existingIdx = cart.findIndex((i) => i.product.id === product.id && i.batch.id === batches[0].id);
 
       if (existingIdx >= 0) {
         const updated = [...cart];
-        if (updated[existingIdx].quantity + 1 > batches[0].quantity) {
+        if (updated[existingIdx].quantity + safeQty > batches[0].quantity) {
           alert(`Insufficient stock in Batch ${batches[0].batch_number}. Available: ${batches[0].quantity}`);
-          return;
+          return false;
         }
-        updated[existingIdx].quantity += 1;
+        updated[existingIdx].quantity += safeQty;
         setCart(updated);
       } else {
         const defaultBatch = batches[0];
+        if (safeQty > defaultBatch.quantity) {
+          alert(`Insufficient stock in Batch ${defaultBatch.batch_number}. Available: ${defaultBatch.quantity}`);
+          return false;
+        }
         const newCartItem: CartItem = {
           product,
           batch: defaultBatch,
           availableBatches: batches,
-          quantity: 1,
+          quantity: safeQty,
           unit_price: defaultBatch.mrp,
           discount_pct: '0.00',
           free_quantity: 0,
@@ -245,8 +256,10 @@ export const POSPage: React.FC = () => {
       setSearchQuery('');
       setSearchResults([]);
       searchInputRef.current?.focus();
+      return true;
     } catch (err: any) {
       alert(err?.error?.message || 'Failed to allocate batch for product');
+      return false;
     }
   };
 
@@ -500,8 +513,35 @@ export const POSPage: React.FC = () => {
     }
   };
 
+  const executeVoiceCartAdd = async (spoken: string) => {
+    const cmd = parseVoiceCartCommand(spoken);
+    if (!cmd.isAddCommand || !cmd.query) return;
+
+    try {
+      const res = await inventoryApi.listProducts({ query: cmd.query, per_page: 5 });
+      const match = res.items.find((p) => (p.stock?.available_qty ?? 0) > 0);
+      if (!match) {
+        setSearchQuery(cmd.query);
+        const msg = `No in-stock match for "${cmd.query}".`;
+        setVoiceError(msg);
+        speakText(msg);
+        return;
+      }
+      const added = await addProductToCart(match, cmd.quantity);
+      if (added) {
+        const okMsg = `Added ${cmd.quantity} × ${match.name}`;
+        setVoiceStatus(okMsg);
+        speakText(`Added ${cmd.quantity} ${match.name}`);
+        setTimeout(() => setVoiceStatus(null), 4000);
+      }
+    } catch {
+      setSearchQuery(cmd.query);
+    }
+  };
+
   const handleToggleVoiceSearch = () => {
     setVoiceError(null);
+    setVoiceStatus(null);
     if (isListening) {
       recognitionRef.current?.stop?.();
       setIsListening(false);
@@ -516,6 +556,8 @@ export const POSPage: React.FC = () => {
     }
 
     try {
+      stopSpeaking();
+      let finalTranscript = '';
       const recognition = new SpeechRecognition();
       recognition.lang = 'en-IN';
       recognition.interimResults = true;
@@ -531,6 +573,10 @@ export const POSPage: React.FC = () => {
           setSubstituteBanner(null);
           setSearchQuery(transcript);
           searchInputRef.current?.focus();
+          const last = event.results[event.results.length - 1];
+          if (last?.isFinal) {
+            finalTranscript = transcript;
+          }
         }
       };
       recognition.onerror = (event: any) => {
@@ -541,7 +587,12 @@ export const POSPage: React.FC = () => {
           setVoiceError('Could not hear clearly — tap mic and try again.');
         }
       };
-      recognition.onend = () => setIsListening(false);
+      recognition.onend = () => {
+        setIsListening(false);
+        if (finalTranscript) {
+          executeVoiceCartAdd(finalTranscript);
+        }
+      };
 
       recognitionRef.current = recognition;
       recognition.start();
@@ -747,6 +798,9 @@ export const POSPage: React.FC = () => {
                 )}
               </div>
             </div>
+            {voiceStatus && (
+              <p className="mt-1.5 text-[11px] font-semibold text-emerald-700">{voiceStatus}</p>
+            )}
             {voiceError && (
               <p className="mt-1.5 text-[11px] font-medium text-rose-600">{voiceError}</p>
             )}

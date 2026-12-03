@@ -53,7 +53,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
           </button>
 
           {isBranchDropdownOpen && (
-            <div className="absolute left-0 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
+            <div className="absolute left-0 top-full mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
               <div className="px-3 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                 Select Active Counter / Branch
               </div>
@@ -88,9 +88,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
           onClick={onOpenCommandPalette}
           className="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-600 hover:border-slate-300 text-xs transition-colors w-64 justify-between"
         >
-          <div className="flex items-center space-x-2">
-            <Search className="w-3.5 h-3.5" />
-            <span>Search medicines, bills, commands...</span>
+          <div className="flex items-center space-x-2 min-w-0">
+            <Search className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate whitespace-nowrap">Search medicines, bills...</span>
           </div>
           <kbd className="font-mono bg-white px-1.5 py-0.5 rounded border border-slate-200 text-slate-500">
             Ctrl+K
@@ -179,7 +179,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onOpenCommandPalette, onOp
           </button>
 
           {isUserDropdownOpen && (
-            <div className="absolute right-0 mt-2 w-[min(14rem,calc(100vw-1.5rem))] rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
+            <div className="absolute right-0 top-full mt-2 w-[min(14rem,calc(100vw-1.5rem))] rounded-xl bg-white shadow-xl ring-1 ring-black/5 divide-y divide-slate-100 z-50 py-1">
               <div className="px-4 py-3">
                 <p className="text-xs text-slate-500">Signed in as</p>
                 <p className="text-sm font-semibold text-slate-900 truncate">{user?.email}</p>

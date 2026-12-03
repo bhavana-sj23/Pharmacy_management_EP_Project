@@ -630,3 +630,9 @@ export interface ChatResponse {
   follow_up?: string;
   powered_by: string;
 }
+
+export interface ScanDocumentResponse {
+  document_type: 'prescription' | 'bill';
+  extracted: Record<string, any>;
+  matched_count: number;
+}

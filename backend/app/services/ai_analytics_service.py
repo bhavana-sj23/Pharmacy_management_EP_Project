@@ -1349,3 +1349,229 @@ def ask_pharmacy_assistant(
         "follow_up": follow_up,
         "powered_by": powered_by,
     }
+
+
+# ---------------------------------------------------------------------------
+# 7. AI Document Scanner (Prescription & Supplier Bill via Gemini Vision)
+# ---------------------------------------------------------------------------
+
+def _match_product_by_name(org_id: str, name_query: str) -> Optional[Product]:
+    q = (name_query or "").strip()
+    if not q or len(q) < 2:
+        return None
+    exact = Product.query.filter(
+        Product.organization_id == org_id,
+        Product.is_active.is_(True),
+        Product.name.ilike(f"%{q}%"),
+    ).first()
+    if exact:
+        return exact
+    first_word = re.split(r"[\s\-+/]+", q)[0].strip()
+    if len(first_word) >= 3:
+        return Product.query.filter(
+            Product.organization_id == org_id,
+            Product.is_active.is_(True),
+            Product.name.ilike(f"%{first_word}%"),
+        ).first()
+    return None
+
+
+def _match_supplier_by_name(org_id: str, name_query: str) -> Optional[Supplier]:
+    q = (name_query or "").strip()
+    if not q or len(q) < 2:
+        return None
+    sup = Supplier.query.filter(
+        Supplier.organization_id == org_id,
+        Supplier.is_active.is_(True),
+        Supplier.name.ilike(f"%{q}%"),
+    ).first()
+    if sup:
+        return sup
+    first_word = re.split(r"[\s\-]+", q)[0].strip()
+    if len(first_word) >= 3:
+        return Supplier.query.filter(
+            Supplier.organization_id == org_id,
+            Supplier.is_active.is_(True),
+            Supplier.name.ilike(f"%{first_word}%"),
+        ).first()
+    return None
+
+
+def _parse_json_from_gemini(raw_text: str) -> Dict[str, Any]:
+    cleaned = raw_text.strip()
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+        cleaned = re.sub(r"\s*```$", "", cleaned)
+    return json.loads(cleaned)
+
+
+def scan_document_with_gemini(
+    org_id: str,
+    document_type: str,
+    image_base64: str,
+    mime_type: str = "image/jpeg",
+) -> Dict[str, Any]:
+    """
+    Uses Gemini Vision (GEMINI_API_KEY) to extract structured medicine/invoice fields
+    from a prescription or supplier bill photo and matches items to the store catalog.
+    """
+    doc_type = (document_type or "").strip().lower()
+    if doc_type not in ("prescription", "bill"):
+        raise ValidationError("document_type must be 'prescription' or 'bill'.")
+
+    raw_b64 = (image_base64 or "").strip()
+    if not raw_b64:
+        raise ValidationError("image_base64 is required.")
+
+    # Strip data URL prefix if provided
+    if raw_b64.startswith("data:") and "," in raw_b64:
+        header, raw_b64 = raw_b64.split(",", 1)
+        mime_match = re.search(r"data:([^;]+);", header)
+        if mime_match:
+            mime_type = mime_match.group(1)
+
+    if len(raw_b64) > 8_000_000:
+        raise ValidationError("Image is too large. Please upload an image under 5 MB.")
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise ValidationError(
+            "AI photo scanning requires GEMINI_API_KEY to be configured on the server."
+        )
+
+    if doc_type == "prescription":
+        instruction = (
+            "Extract structured data from this doctor prescription image as valid JSON with keys: "
+            "doctor_name (string), doctor_reg (string), diagnosis (string), rx_date (YYYY-MM-DD or empty string), "
+            "notes (string), and items (array of objects with medicine_name, dosage, frequency, duration). "
+            "Leave unknown fields as empty strings. Return JSON only."
+        )
+    else:
+        instruction = (
+            "Extract structured data from this pharmacy supplier purchase bill/invoice image as valid JSON with keys: "
+            "supplier_name (string), invoice_number (string), receipt_date (YYYY-MM-DD or empty string), "
+            "and items (array of objects with product_name, batch_number, expiry_date as YYYY-MM-DD or empty string, "
+            "quantity_received as integer, free_quantity as integer, unit_rate as string, mrp as string, gst_rate as string). "
+            "Leave unknown strings empty and unknown numbers 0. Return JSON only."
+        )
+
+    model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    payload = json.dumps({
+        "contents": [{
+            "parts": [
+                {"text": instruction},
+                {"inline_data": {"mime_type": mime_type or "image/jpeg", "data": raw_b64}},
+            ]
+        }],
+        "generationConfig": {
+            "temperature": 0.1,
+            "maxOutputTokens": 1200,
+            "responseMimeType": "application/json",
+        },
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            resp_data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        logger.error("Gemini scan HTTP %s: %s", exc.code, err_body)
+        raise ValidationError("AI scanner could not process this image right now. Please try a clearer photo.")
+    except Exception as exc:
+        logger.error("Gemini scan failed: %s", exc)
+        raise ValidationError("AI scanner request failed. Please try again.")
+
+    candidates = resp_data.get("candidates") or []
+    parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+    raw_text = parts[0].get("text", "") if parts else ""
+    if not raw_text:
+        raise ValidationError("Could not read any details from the image. Please try a clearer photo.")
+
+    try:
+        parsed = _parse_json_from_gemini(raw_text)
+    except Exception:
+        raise ValidationError("Could not parse structured fields from the scanned image.")
+
+    if doc_type == "prescription":
+        raw_items = parsed.get("items") or []
+        norm_items = []
+        matched_count = 0
+        for it in raw_items:
+            med_name = str(it.get("medicine_name") or "").strip()
+            if not med_name:
+                continue
+            prod = _match_product_by_name(org_id, med_name)
+            if prod:
+                matched_count += 1
+            norm_items.append({
+                "medicine_name": prod.name if prod else med_name,
+                "dosage": str(it.get("dosage") or "").strip(),
+                "frequency": str(it.get("frequency") or "").strip(),
+                "duration": str(it.get("duration") or "").strip(),
+                "matched_catalog": bool(prod),
+            })
+        return {
+            "document_type": "prescription",
+            "extracted": {
+                "doctor_name": str(parsed.get("doctor_name") or "").strip(),
+                "doctor_reg": str(parsed.get("doctor_reg") or "").strip(),
+                "diagnosis": str(parsed.get("diagnosis") or "").strip(),
+                "rx_date": str(parsed.get("rx_date") or "").strip(),
+                "notes": str(parsed.get("notes") or "").strip(),
+                "items": norm_items,
+            },
+            "matched_count": matched_count,
+        }
+
+    # Supplier bill / GRN
+    raw_items = parsed.get("items") or []
+    norm_items = []
+    matched_count = 0
+    for it in raw_items:
+        pname = str(it.get("product_name") or "").strip()
+        if not pname:
+            continue
+        prod = _match_product_by_name(org_id, pname)
+        if prod:
+            matched_count += 1
+        try:
+            qty = max(1, int(float(it.get("quantity_received") or 1)))
+        except (TypeError, ValueError):
+            qty = 1
+        try:
+            free_q = max(0, int(float(it.get("free_quantity") or 0)))
+        except (TypeError, ValueError):
+            free_q = 0
+
+        norm_items.append({
+            "product_id": str(prod.id) if prod else "",
+            "product_name": prod.name if prod else pname,
+            "batch_number": str(it.get("batch_number") or "").strip(),
+            "expiry_date": str(it.get("expiry_date") or "").strip(),
+            "quantity_received": qty,
+            "free_quantity": free_q,
+            "unit_rate": str(it.get("unit_rate") or (prod.purchase_rate if prod else "0.00") or "0.00"),
+            "mrp": str(it.get("mrp") or (prod.mrp if prod else "0.00") or "0.00"),
+            "gst_rate": str(it.get("gst_rate") or (prod.gst_rate if prod else "12.00") or "12.00"),
+            "matched_catalog": bool(prod),
+        })
+
+    sup = _match_supplier_by_name(org_id, str(parsed.get("supplier_name") or ""))
+    return {
+        "document_type": "bill",
+        "extracted": {
+            "supplier_id": str(sup.id) if sup else "",
+            "supplier_name": str(parsed.get("supplier_name") or "").strip(),
+            "invoice_number": str(parsed.get("invoice_number") or "").strip(),
+            "receipt_date": str(parsed.get("receipt_date") or "").strip(),
+            "items": norm_items,
+        },
+        "matched_count": matched_count,
+    }

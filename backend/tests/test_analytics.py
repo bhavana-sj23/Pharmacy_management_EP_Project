@@ -359,3 +359,79 @@ def test_pharmacy_assistant_chat_endpoint(client, owner_token):
         assert res.status_code == 200
         data = res.get_json()
         assert data.get("powered_by") == "guardrail"
+
+
+def test_scan_document_endpoint(client, owner_token, monkeypatch):
+    # Validation: invalid document_type
+    bad_type = client.post(
+        "/api/v1/analytics/scan-document",
+        json={"document_type": "unknown", "image_base64": "abc"},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert bad_type.status_code == 422
+
+    # Validation: missing image_base64
+    bad_img = client.post(
+        "/api/v1/analytics/scan-document",
+        json={"document_type": "prescription", "image_base64": ""},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert bad_img.status_code == 422
+
+    # Mock Gemini Vision response for a prescription scan
+    import json
+    import io
+    import urllib.request
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    class FakeResp:
+        def __init__(self, body_dict):
+            self._bytes = json.dumps(body_dict).encode("utf-8")
+
+        def read(self):
+            return self._bytes
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=25):
+        return FakeResp({
+            "candidates": [{
+                "content": {
+                    "parts": [{
+                        "text": json.dumps({
+                            "doctor_name": "Dr. Mehta",
+                            "doctor_reg": "KMC-9988",
+                            "diagnosis": "Viral Fever",
+                            "rx_date": "2026-12-03",
+                            "notes": "Take after food",
+                            "items": [{
+                                "medicine_name": "Dolo 650",
+                                "dosage": "650mg",
+                                "frequency": "1-0-1",
+                                "duration": "3 days",
+                            }],
+                        })
+                    }]
+                }
+            }]
+        })
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+
+    ok = client.post(
+        "/api/v1/analytics/scan-document",
+        json={"document_type": "prescription", "image_base64": "data:image/jpeg;base64,/9j/4AAQ"},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert ok.status_code == 200
+    data = ok.get_json()
+    assert data["document_type"] == "prescription"
+    assert data["matched_count"] >= 1
+    assert data["extracted"]["doctor_name"] == "Dr. Mehta"
+    assert len(data["extracted"]["items"]) == 1
+    assert "Dolo" in data["extracted"]["items"][0]["medicine_name"]

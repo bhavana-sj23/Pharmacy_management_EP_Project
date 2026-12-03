@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { prescriptionsApi, customersApi, inventoryApi } from '../services/api';
 import { buildWhatsAppUrl, formatWhatsAppRxReminderMessage } from '../lib/whatsapp';
+import { DocumentScanner } from '../components/ui/DocumentScanner';
 import type { Prescription, Customer, Doctor, Product, SafetyWarning } from '../types';
 
 export const PrescriptionsPage: React.FC = () => {
@@ -527,6 +528,42 @@ export const PrescriptionsPage: React.FC = () => {
             </div>
 
             <form onSubmit={handleCreatePrescription} className="overflow-y-auto flex-1 mt-4 space-y-4 pr-1">
+              <DocumentScanner
+                documentType="prescription"
+                label="Scan Prescription Photo (Auto-fill Medicines)"
+                onExtracted={(ext) => {
+                  if (ext.doctor_name) {
+                    const matchedDoc = doctors.find((d) =>
+                      d.name.toLowerCase().includes(String(ext.doctor_name).toLowerCase())
+                    );
+                    if (matchedDoc) {
+                      setDoctorMode('existing');
+                      setSelectedDoctorId(matchedDoc.id);
+                    } else {
+                      setDoctorMode('new');
+                      setNewDoctorName(ext.doctor_name);
+                      if (ext.doctor_reg) setNewDoctorReg(ext.doctor_reg);
+                    }
+                  }
+                  if (ext.diagnosis) setDiagnosis(ext.diagnosis);
+                  if (ext.rx_date && /^\d{4}-\d{2}-\d{2}$/.test(ext.rx_date)) {
+                    setRxDate(ext.rx_date);
+                  }
+                  if (ext.notes) setNotes(ext.notes);
+                  if (Array.isArray(ext.items) && ext.items.length > 0) {
+                    setRxItems(
+                      ext.items.map((it: any) => ({
+                        medicine_name: it.medicine_name || '',
+                        dosage: it.dosage || '',
+                        frequency: it.frequency || '',
+                        duration: it.duration || '',
+                        instructions: '',
+                      }))
+                    );
+                  }
+                }}
+              />
+
               {formError && (
                 <div className="p-3 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-lg text-xs">
                   {formError}

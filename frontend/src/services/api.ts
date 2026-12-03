@@ -504,4 +504,15 @@ export const analyticsApi = {
       branch_id: branchId,
       history,
     }),
+
+  scanDocument: (
+    documentType: 'prescription' | 'bill',
+    imageBase64: string,
+    mimeType = 'image/jpeg'
+  ) =>
+    api.post<import('../types').ScanDocumentResponse>('/api/v1/analytics/scan-document', {
+      document_type: documentType,
+      image_base64: imageBase64,
+      mime_type: mimeType,
+    }),
 };

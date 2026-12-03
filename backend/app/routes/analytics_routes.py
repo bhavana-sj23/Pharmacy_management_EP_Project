@@ -13,6 +13,7 @@ from app.services.ai_analytics_service import (
     get_rebalancing_recommendations,
     auto_create_transfer,
     ask_pharmacy_assistant,
+    scan_document_with_gemini,
 )
 from app.utils.decorators import get_current_user, permission_required
 from app.utils.errors import ValidationError
@@ -196,4 +197,30 @@ def pharmacy_assistant_chat():
         return jsonify({"error": "message is required"}), 400
 
     result = ask_pharmacy_assistant(user.organization_id, branch_id, message, history=history)
+    return jsonify(result), 200
+
+
+# ---------------------------------------------------------------------------
+# POST /api/v1/analytics/scan-document
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/scan-document", methods=["POST"])
+@jwt_required()
+def scan_document_route():
+    """
+    Scans a prescription or supplier bill image using Gemini Vision and returns
+    structured fields to auto-fill frontend forms.
+    Body: { document_type: 'prescription' | 'bill', image_base64: string, mime_type?: string }
+    """
+    user = get_current_user()
+    data = request.get_json() or {}
+    doc_type = data.get("document_type", "")
+    image_b64 = data.get("image_base64", "")
+    mime_type = data.get("mime_type", "image/jpeg")
+
+    result = scan_document_with_gemini(
+        user.organization_id,
+        document_type=doc_type,
+        image_base64=image_b64,
+        mime_type=mime_type,
+    )
     return jsonify(result), 200

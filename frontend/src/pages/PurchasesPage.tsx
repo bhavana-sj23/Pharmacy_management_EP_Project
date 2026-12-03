@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { purchaseApi, supplierApi, inventoryApi } from '../services/api';
 import type { PurchaseOrder, GRN, Supplier, Product } from '../types';
+import { DocumentScanner } from '../components/ui/DocumentScanner';
 
 export const PurchasesPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'grn' | 'orders'>('grn');
@@ -342,6 +343,35 @@ export const PurchasesPage: React.FC = () => {
             )}
 
             <form onSubmit={handleCreateGrn} className="space-y-4 text-xs">
+              <DocumentScanner
+                documentType="bill"
+                label="Scan Supplier Invoice Photo (Auto-fill Batches & Qty)"
+                onExtracted={(ext) => {
+                  if (ext.supplier_id) setSelectedSupplier(ext.supplier_id);
+                  if (ext.invoice_number) setInvoiceNumber(ext.invoice_number);
+                  if (ext.receipt_date && /^\d{4}-\d{2}-\d{2}$/.test(ext.receipt_date)) {
+                    setReceiptDate(ext.receipt_date);
+                  }
+                  if (Array.isArray(ext.items) && ext.items.length > 0) {
+                    setGrnItems(
+                      ext.items.map((it: any) => ({
+                        product_id: it.product_id || products[0]?.id || '',
+                        batch_number: it.batch_number || '',
+                        expiry_date: /^\d{4}-\d{2}-\d{2}$/.test(it.expiry_date || '')
+                          ? it.expiry_date
+                          : '',
+                        quantity_received: Number(it.quantity_received) || 1,
+                        free_quantity: Number(it.free_quantity) || 0,
+                        unit_rate: String(it.unit_rate || '0.00'),
+                        mrp: String(it.mrp || '0.00'),
+                        gst_rate: String(it.gst_rate || '12.00'),
+                        discount_pct: '0.00',
+                      }))
+                    );
+                  }
+                }}
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 font-semibold mb-1">Supplier / Distributor *</label>

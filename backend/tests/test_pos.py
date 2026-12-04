@@ -189,3 +189,48 @@ def test_pos_network_host_and_public_invoice_qr(client, cashier_token):
     # 5. Test 404 for non-existent invoice
     not_found_res = client.get("/api/v1/pos/public/invoices/00000000-0000-0000-0000-000000000000")
     assert not_found_res.status_code == 404
+
+
+def test_sms_invoice_receipt_endpoint(client, owner_token, monkeypatch):
+    inv_res = client.get("/api/v1/pos/invoices", headers={"Authorization": f"Bearer {owner_token}"})
+    assert inv_res.status_code == 200
+    invoices = inv_res.get_json()["items"]
+    assert len(invoices) > 0
+    inv_id = invoices[0]["id"]
+
+    # Validation: invalid phone number
+    bad = client.post(
+        f"/api/v1/pos/invoices/{inv_id}/sms",
+        json={"phone": "123"},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert bad.status_code == 422
+
+    # Mock Fast2SMS HTTP call
+    import requests
+    monkeypatch.setenv("FAST2SMS_API_KEY", "test_fast2sms_key")
+    captured = {}
+
+    class FakeResp:
+        ok = True
+        def json(self):
+            return {"return": True, "request_id": "req_fast2sms_123"}
+
+    def fake_post(url, json=None, headers=None, timeout=15):
+        captured["url"] = url
+        captured["json"] = json
+        captured["headers"] = headers
+        return FakeResp()
+
+    monkeypatch.setattr(requests, "post", fake_post)
+
+    ok = client.post(
+        f"/api/v1/pos/invoices/{inv_id}/sms",
+        json={"phone": "+91 98765 43210", "invoice_url": "https://example.com/invoice/1"},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    assert ok.status_code == 200
+    data = ok.get_json()
+    assert data["request_id"] == "req_fast2sms_123"
+    assert captured["json"]["numbers"] == "9876543210"
+    assert captured["headers"]["authorization"] == "test_fast2sms_key"

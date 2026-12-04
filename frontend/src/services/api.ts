@@ -407,6 +407,37 @@ export const reportsApi = {
     return `/api/v1/reports/export/sales-csv?${q.toString()}`;
   },
 
+  exportSalesCsv: async (params?: { from_date?: string; to_date?: string }): Promise<Blob> => {
+    const q = new URLSearchParams();
+    if (params?.from_date) q.set('from_date', params.from_date);
+    if (params?.to_date) q.set('to_date', params.to_date);
+    const queryStr = q.toString();
+    const url = `${BASE_URL}/api/v1/reports/export/sales-csv${queryStr ? `?${queryStr}` : ''}`;
+    const token = localStorage.getItem('access_token');
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      let message = `Failed to export CSV (${res.status})`;
+      try {
+        const json = await res.json();
+        message = json.error?.message || json.msg || message;
+      } catch {
+        // Fallback to status message
+      }
+      if (res.status === 401 && !window.location.pathname.includes('/login')) {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('refresh_token');
+        localStorage.removeItem('auth_user');
+        window.location.href = '/login';
+      }
+      throw new Error(message);
+    }
+    return res.blob();
+  },
+
   exportBackup: () =>
     api.get<Record<string, unknown>>('/api/v1/reports/export/backup'),
 };

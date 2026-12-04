@@ -60,12 +60,23 @@ export const ReportsPage: React.FC = () => {
     fetchReports();
   }, [fromDate, toDate]);
 
-  const handleDownloadCsv = () => {
-    const url = reportsApi.exportSalesCsvUrl({
-      from_date: fromDate || undefined,
-      to_date: toDate || undefined,
-    });
-    window.open(url, '_blank');
+  const handleDownloadCsv = async () => {
+    try {
+      const blob = await reportsApi.exportSalesCsv({
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sales_report_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      alert((err as Error).message || 'Failed to export sales CSV.');
+    }
   };
 
   const handleExportBackup = async () => {

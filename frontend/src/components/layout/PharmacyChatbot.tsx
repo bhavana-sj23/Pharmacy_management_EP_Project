@@ -52,16 +52,67 @@ const INITIAL_WELCOME: ChatMessage = {
   followUp: 'May I know inventory stock?',
 };
 
-export const PharmacyChatbot: React.FC = () => {
+interface PharmacyChatbotProps {
+  publicMode?: boolean;
+}
+
+function getPublicReply(message: string): { reply: string; actions: ChatAction[]; followUp: string } {
+  const q = message.toLowerCase();
+  if (q.includes('demo') || q.includes('login') || q.includes('role') || q.includes('password')) {
+    return {
+      reply:
+        'You can test all 4 roles (Store Owner, Branch Manager, Pharmacist, and Billing Cashier) with 1-click Demo Login on the Sign In page.',
+      actions: [{ label: 'Open 1-Click Demo Login', path: '/login' }],
+      followUp: 'What features are included?',
+    };
+  }
+  if (q.includes('gst') || q.includes('bill') || q.includes('pos') || q.includes('voice')) {
+    return {
+      reply:
+        'Counter POS supports barcode & voice billing ("Add 2 Dolo 650"), earliest-expiry batch selection, MRP guard, GST tax invoices, and QR digital bills.',
+      actions: [{ label: 'Try POS in Demo', path: '/login' }],
+      followUp: 'How does the AI Photo Scanner work?',
+    };
+  }
+  if (q.includes('scan') || q.includes('photo') || q.includes('rx') || q.includes('prescription')) {
+    return {
+      reply:
+        'Snap or upload a photo of any doctor prescription or supplier invoice to auto-fill medicines, dosages, batch numbers, and quantities.',
+      actions: [{ label: 'Sign In to Try Scanner', path: '/login' }],
+      followUp: 'Can I test with 1-Click Demo Login?',
+    };
+  }
+  return {
+    reply:
+      'Shree Vinayaka Medicals is a complete pharmacy platform with GST billing, expiry & batch alerts, multi-branch transfers, AI photo scanning, and voice billing.',
+    actions: [{ label: 'Launch 1-Click Demo', path: '/login' }],
+    followUp: 'How do I try the 1-Click Demo Login?',
+  };
+}
+
+export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = false }) => {
   const { activeBranch } = useAuth();
   const navigate = useNavigate();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [showTeaser, setShowTeaser] = useState(true);
+  const [hasOpened, setHasOpened] = useState(false);
+  const [teaserInput, setTeaserInput] = useState('');
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_WELCOME]);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    publicMode
+      ? {
+          id: 'welcome-public',
+          role: 'assistant',
+          text: 'Hi! Welcome to Shree Vinayaka Medicals. Ask me about platform features, GST billing, or 1-Click Demo Login.',
+          actions: [{ label: 'Launch Demo Login', path: '/login' }],
+          followUp: 'How do I try the 1-Click Demo Login?',
+        }
+      : INITIAL_WELCOME,
+  ]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -96,6 +147,22 @@ export const PharmacyChatbot: React.FC = () => {
     setSending(true);
 
     try {
+      if (publicMode) {
+        const pub = getPublicReply(trimmed);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `a-${Date.now()}`,
+            role: 'assistant',
+            text: pub.reply,
+            actions: pub.actions,
+            followUp: pub.followUp,
+          },
+        ]);
+        if (autoSpeak) speakText(pub.reply);
+        return;
+      }
+
       const res = await analyticsApi.chat(trimmed, activeBranch?.id, recentHistory);
       setMessages((prev) => [
         ...prev,
@@ -380,15 +447,93 @@ export const PharmacyChatbot: React.FC = () => {
           </form>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 shadow-lg shadow-emerald-900/20 transition-all hover:scale-[1.03] cursor-pointer"
-          aria-label="Open Store Co-Pilot Chatbot"
-        >
-          <MessageSquare className="w-4 h-4" />
-          <span className="text-xs font-semibold hidden sm:inline">Store Co-Pilot</span>
-        </button>
+        <div className="flex flex-col items-end gap-2.5">
+          {/* Floating Teaser Greeting + Quick Input Pill */}
+          {showTeaser && (
+            <div className="hidden sm:flex items-start gap-2.5 animate-in fade-in">
+              {/* Mini Gradient-Ring Avatar */}
+              <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-sky-500 p-[2px] shadow-md shrink-0 mt-1">
+                <div className="h-full w-full rounded-full bg-white flex items-center justify-center p-1">
+                  <img
+                    src="/logo.png"
+                    alt="Store Co-Pilot"
+                    className="h-full w-full object-contain rounded-full"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 w-64">
+                <div
+                  onClick={() => {
+                    setIsOpen(true);
+                    setHasOpened(true);
+                  }}
+                  className="rounded-2xl bg-white border border-slate-200/80 shadow-lg px-4 py-3 cursor-pointer hover:border-emerald-200 transition"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900">
+                      {publicMode ? 'Support Team' : 'Store Co-Pilot'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowTeaser(false);
+                      }}
+                      className="text-slate-400 hover:text-slate-600 p-0.5 leading-none cursor-pointer"
+                      aria-label="Dismiss greeting"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">How can I help you ?</p>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const q = teaserInput.trim();
+                    setIsOpen(true);
+                    setHasOpened(true);
+                    if (q) {
+                      setTeaserInput('');
+                      sendMessage(q);
+                    }
+                  }}
+                >
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={teaserInput}
+                    onChange={(e) => setTeaserInput(e.target.value)}
+                    placeholder="Type a message here..."
+                    className="w-full rounded-full bg-white border border-slate-200/80 shadow-md px-4 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                  />
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Circular Gradient-Ring Launcher Button with Unread Badge */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(true);
+              setHasOpened(true);
+            }}
+            className="relative h-12 w-12 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-sky-500 p-[2px] shadow-lg transition-transform hover:scale-105 cursor-pointer"
+            aria-label="Open Store Co-Pilot Chatbot"
+          >
+            <div className="h-full w-full rounded-full bg-white flex items-center justify-center text-slate-700">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            {!hasOpened && (
+              <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm ring-2 ring-white">
+                1
+              </span>
+            )}
+          </button>
+        </div>
       )}
     </div>
   );

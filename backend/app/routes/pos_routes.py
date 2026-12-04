@@ -336,30 +336,3 @@ def close_cash_register():
         notes=data.get("notes"),
     )
     return jsonify({"session": closed}), 200
-
-
-@pos_bp.route("/invoices/<invoice_id>/email", methods=["POST"])
-@jwt_required()
-@permission_required("pos:read")
-def email_invoice_receipt(invoice_id):
-    """Send digital GST receipt to a customer email via Resend."""
-    from app.models.organization import Organization
-    from app.services.email_service import send_invoice_email
-
-    user = get_current_user()
-    inv = SalesInvoice.query.filter_by(id=invoice_id, organization_id=user.organization_id).first()
-    if not inv:
-        raise NotFoundError("Invoice not found.")
-
-    data = request.get_json() or {}
-    to_email = data.get("email", "")
-    invoice_url = data.get("invoice_url")
-    org = Organization.query.filter_by(id=user.organization_id).first()
-    org_name = org.name if org else "Shree Vinayaka Medicals & General Store"
-
-    email_id = send_invoice_email(inv, to_email=to_email, org_name=org_name, invoice_url=invoice_url)
-    return jsonify({
-        "message": f"Digital receipt sent to {to_email.strip()}",
-        "email_id": email_id,
-        "to": to_email.strip(),
-    }), 200

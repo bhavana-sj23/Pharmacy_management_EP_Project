@@ -20,8 +20,7 @@ import {
   MessageCircle,
   Sparkles,
   Mic,
-  MicOff,
-  Mail
+  MicOff
 } from 'lucide-react';
 import { inventoryApi, batchApi, posApi, orgApi } from '../services/api';
 import { buildWhatsAppUrl, formatWhatsAppInvoiceMessage } from '../lib/whatsapp';
@@ -96,9 +95,6 @@ export const POSPage: React.FC = () => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrInvoiceUrl, setQrInvoiceUrl] = useState<string>('');
   const [whatsappPhone, setWhatsappPhone] = useState<string>('');
-  const [receiptEmail, setReceiptEmail] = useState<string>('');
-  const [emailSending, setEmailSending] = useState<boolean>(false);
-  const [emailStatus, setEmailStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [lanIp, setLanIp] = useState<string>('');
   const [customHost, setCustomHost] = useState<string>('');
   const [editingHost, setEditingHost] = useState<boolean>(false);
@@ -413,7 +409,6 @@ export const POSPage: React.FC = () => {
       const res = await posApi.checkout(payload);
       setCompletedInvoice(res.invoice);
       setWhatsappPhone(customerPhone || res.invoice.customer_phone || '');
-      setEmailStatus(null);
       setShowCheckoutModal(false);
       setShowInvoiceModal(true);
       clearCart();
@@ -1533,59 +1528,6 @@ export const POSPage: React.FC = () => {
                   <span>Send on WhatsApp</span>
                 </a>
               </div>
-            </div>
-
-            {/* Send Digital Invoice via Email (Resend) */}
-            <div className="p-3.5 bg-white border border-sky-200 rounded-xl space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <Mail className="w-4 h-4 text-sky-600" />
-                <span>Send Digital Receipt via Email</span>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="email"
-                  value={receiptEmail}
-                  onChange={(e) => setReceiptEmail(e.target.value)}
-                  placeholder="Customer email (e.g. customer@gmail.com)"
-                  className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-sky-500/20 focus:border-sky-600"
-                />
-                <button
-                  type="button"
-                  disabled={emailSending || !receiptEmail.trim()}
-                  onClick={async () => {
-                    setEmailSending(true);
-                    setEmailStatus(null);
-                    try {
-                      const res = await posApi.emailInvoice(
-                        completedInvoice.id,
-                        receiptEmail.trim(),
-                        qrInvoiceUrl || `${window.location.origin}/invoice/${completedInvoice.id}`
-                      );
-                      setEmailStatus({ type: 'success', text: res.message });
-                    } catch (err: any) {
-                      setEmailStatus({
-                        type: 'error',
-                        text: err?.error?.message || err?.message || 'Failed to send email.',
-                      });
-                    } finally {
-                      setEmailSending(false);
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap disabled:opacity-50 cursor-pointer"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>{emailSending ? 'Sending...' : 'Send Email'}</span>
-                </button>
-              </div>
-              {emailStatus && (
-                <p
-                  className={`text-[11px] font-medium ${
-                    emailStatus.type === 'success' ? 'text-emerald-700' : 'text-rose-600'
-                  }`}
-                >
-                  {emailStatus.text}
-                </p>
-              )}
             </div>
 
             <div className="flex flex-wrap justify-between items-center gap-2 pt-2">

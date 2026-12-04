@@ -239,12 +239,6 @@ export const posApi = {
   getNetworkHost: () =>
     api.get<{ lan_ip: string; default_port: number }>('/api/v1/pos/network-host'),
 
-  emailInvoice: (invoiceId: string, email: string, invoiceUrl?: string) =>
-    api.post<{ message: string; email_id: string; to: string }>(
-      `/api/v1/pos/invoices/${invoiceId}/email`,
-      { email, invoice_url: invoiceUrl }
-    ),
-
   checkout: (data: {
     customer_name?: string;
     customer_phone?: string;

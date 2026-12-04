@@ -336,30 +336,3 @@ def close_cash_register():
         notes=data.get("notes"),
     )
     return jsonify({"session": closed}), 200
-
-
-@pos_bp.route("/invoices/<invoice_id>/sms", methods=["POST"])
-@jwt_required()
-@permission_required("pos:read")
-def sms_invoice_receipt(invoice_id):
-    """Send digital receipt SMS to a customer mobile number via Fast2SMS."""
-    from app.models.organization import Organization
-    from app.services.sms_service import send_invoice_sms
-
-    user = get_current_user()
-    inv = SalesInvoice.query.filter_by(id=invoice_id, organization_id=user.organization_id).first()
-    if not inv:
-        raise NotFoundError("Invoice not found.")
-
-    data = request.get_json() or {}
-    to_phone = data.get("phone", "")
-    invoice_url = data.get("invoice_url")
-    org = Organization.query.filter_by(id=user.organization_id).first()
-    org_name = org.name if org else "Shree Vinayaka Medicals"
-
-    request_id = send_invoice_sms(inv, to_phone=to_phone, org_name=org_name, invoice_url=invoice_url)
-    return jsonify({
-        "message": f"SMS receipt sent to {to_phone.strip()}",
-        "request_id": request_id,
-        "to": to_phone.strip(),
-    }), 200

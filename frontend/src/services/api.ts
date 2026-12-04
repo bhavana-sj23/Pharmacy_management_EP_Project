@@ -239,12 +239,6 @@ export const posApi = {
   getNetworkHost: () =>
     api.get<{ lan_ip: string; default_port: number }>('/api/v1/pos/network-host'),
 
-  sendSmsInvoice: (invoiceId: string, phone: string, invoiceUrl?: string) =>
-    api.post<{ message: string; request_id: string; to: string }>(
-      `/api/v1/pos/invoices/${invoiceId}/sms`,
-      { phone, invoice_url: invoiceUrl }
-    ),
-
   checkout: (data: {
     customer_name?: string;
     customer_phone?: string;

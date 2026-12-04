@@ -20,8 +20,7 @@ import {
   MessageCircle,
   Sparkles,
   Mic,
-  MicOff,
-  Smartphone
+  MicOff
 } from 'lucide-react';
 import { inventoryApi, batchApi, posApi, orgApi } from '../services/api';
 import { buildWhatsAppUrl, formatWhatsAppInvoiceMessage } from '../lib/whatsapp';
@@ -96,8 +95,6 @@ export const POSPage: React.FC = () => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrInvoiceUrl, setQrInvoiceUrl] = useState<string>('');
   const [whatsappPhone, setWhatsappPhone] = useState<string>('');
-  const [smsSending, setSmsSending] = useState<boolean>(false);
-  const [smsStatus, setSmsStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [lanIp, setLanIp] = useState<string>('');
   const [customHost, setCustomHost] = useState<string>('');
   const [editingHost, setEditingHost] = useState<boolean>(false);
@@ -412,7 +409,6 @@ export const POSPage: React.FC = () => {
       const res = await posApi.checkout(payload);
       setCompletedInvoice(res.invoice);
       setWhatsappPhone(customerPhone || res.invoice.customer_phone || '');
-      setSmsStatus(null);
       setShowCheckoutModal(false);
       setShowInvoiceModal(true);
       clearCart();
@@ -1499,10 +1495,10 @@ export const POSPage: React.FC = () => {
             </div>
 
             {/* Send Digital Invoice via WhatsApp */}
-            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl space-y-2.5">
+            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl space-y-2">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                 <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Send Digital Receipt on WhatsApp or SMS</span>
+                <span>Send Digital Receipt on WhatsApp</span>
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
@@ -1532,49 +1528,6 @@ export const POSPage: React.FC = () => {
                   <span>Send on WhatsApp</span>
                 </a>
               </div>
-
-              {/* Send SMS Receipt Button right below Send on WhatsApp */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                <span className="text-[11px] text-slate-500">
-                  Or send an instant SMS receipt to the customer mobile above
-                </span>
-                <button
-                  type="button"
-                  disabled={smsSending || !whatsappPhone.trim()}
-                  onClick={async () => {
-                    setSmsSending(true);
-                    setSmsStatus(null);
-                    try {
-                      const res = await posApi.sendSmsInvoice(
-                        completedInvoice.id,
-                        whatsappPhone.trim(),
-                        qrInvoiceUrl || `${window.location.origin}/invoice/${completedInvoice.id}`
-                      );
-                      setSmsStatus({ type: 'success', text: res.message });
-                    } catch (err: any) {
-                      setSmsStatus({
-                        type: 'error',
-                        text: err?.error?.message || err?.message || 'Failed to send SMS receipt.',
-                      });
-                    } finally {
-                      setSmsSending(false);
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap disabled:opacity-50 cursor-pointer"
-                >
-                  <Smartphone className="w-3.5 h-3.5" />
-                  <span>{smsSending ? 'Sending SMS...' : 'Send SMS Receipt'}</span>
-                </button>
-              </div>
-              {smsStatus && (
-                <p
-                  className={`text-[11px] font-medium ${
-                    smsStatus.type === 'success' ? 'text-emerald-700' : 'text-rose-600'
-                  }`}
-                >
-                  {smsStatus.text}
-                </p>
-              )}
             </div>
 
             <div className="flex flex-wrap justify-between items-center gap-2 pt-2">

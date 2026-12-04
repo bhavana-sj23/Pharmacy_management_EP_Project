@@ -17,13 +17,11 @@ import {
   X,
   CheckCircle2,
   RotateCcw,
-  MessageCircle,
   Sparkles,
   Mic,
   MicOff
 } from 'lucide-react';
 import { inventoryApi, batchApi, posApi, orgApi } from '../services/api';
-import { buildWhatsAppUrl, formatWhatsAppInvoiceMessage } from '../lib/whatsapp';
 import {
   isSpeechRecognitionSupported,
   parseVoiceCartCommand,
@@ -94,7 +92,6 @@ export const POSPage: React.FC = () => {
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [qrInvoiceUrl, setQrInvoiceUrl] = useState<string>('');
-  const [whatsappPhone, setWhatsappPhone] = useState<string>('');
   const [lanIp, setLanIp] = useState<string>('');
   const [customHost, setCustomHost] = useState<string>('');
   const [editingHost, setEditingHost] = useState<boolean>(false);
@@ -408,7 +405,6 @@ export const POSPage: React.FC = () => {
 
       const res = await posApi.checkout(payload);
       setCompletedInvoice(res.invoice);
-      setWhatsappPhone(customerPhone || res.invoice.customer_phone || '');
       setShowCheckoutModal(false);
       setShowInvoiceModal(true);
       clearCart();
@@ -1492,42 +1488,6 @@ export const POSPage: React.FC = () => {
                   </p>
                 </div>
               )}
-            </div>
-
-            {/* Send Digital Invoice via WhatsApp */}
-            <div className="p-3.5 bg-white border border-emerald-200 rounded-xl space-y-2">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Send Digital Receipt on WhatsApp</span>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="tel"
-                  value={whatsappPhone}
-                  onChange={(e) => setWhatsappPhone(e.target.value)}
-                  placeholder="Customer mobile (e.g. 9876543210)"
-                  className="flex-1 px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
-                />
-                <a
-                  href={buildWhatsAppUrl(
-                    whatsappPhone,
-                    formatWhatsAppInvoiceMessage({
-                      invoiceNumber: completedInvoice.invoice_number,
-                      invoiceDate: completedInvoice.invoice_date,
-                      customerName: completedInvoice.customer_name,
-                      items: completedInvoice.items,
-                      totalAmount: completedInvoice.total_amount,
-                      invoiceUrl: qrInvoiceUrl || `${window.location.origin}/invoice/${completedInvoice.id}`,
-                    })
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Send on WhatsApp</span>
-                </a>
-              </div>
             </div>
 
             <div className="flex flex-wrap justify-between items-center gap-2 pt-2">

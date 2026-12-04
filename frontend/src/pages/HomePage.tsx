@@ -18,6 +18,9 @@ import {
   Zap,
   Menu,
   X,
+  Camera,
+  Mic,
+  MessageCircle,
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -74,6 +77,27 @@ export const HomePage: React.FC = () => {
       badge: 'Reliable',
       description:
         'Keep billing customers smoothly even if your internet drops. Bills are saved safely and synced automatically once you are back online.',
+    },
+    {
+      icon: Camera,
+      title: 'AI Photo Scanner (Rx & Bills)',
+      badge: 'Time Saver',
+      description:
+        'Snap or upload a photo of any doctor prescription or supplier invoice to auto-fill medicine names, dosages, batch numbers, and quantities.',
+    },
+    {
+      icon: Mic,
+      title: 'Voice Billing & Store Co-Pilot',
+      badge: 'Hands-Free',
+      description:
+        'Add items to the counter cart by voice (e.g. "Add 2 Dolo 650") and ask the Store Co-Pilot about tablets, expiry, sales, or transfers with voice read-aloud.',
+    },
+    {
+      icon: MessageCircle,
+      title: 'WhatsApp Bills & Salt Substitutes',
+      badge: 'Customer Care',
+      description:
+        'Send itemized GST receipts and prescription refill reminders on WhatsApp in one click, and instantly suggest in-stock same-salt substitutes during billing.',
     },
   ];
 

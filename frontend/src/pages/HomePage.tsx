@@ -92,13 +92,7 @@ export const HomePage: React.FC = () => {
       description:
         'Add items to the counter cart by voice (e.g. "Add 2 Dolo 650") and ask the Store Co-Pilot about tablets, expiry, sales, or transfers with voice read-aloud.',
     },
-    {
-      icon: MessageCircle,
-      title: 'WhatsApp Bills & Salt Substitutes',
-      badge: 'Customer Care',
-      description:
-        'Send itemized GST receipts and prescription refill reminders on WhatsApp in one click, and instantly suggest in-stock same-salt substitutes during billing.',
-    },
+   
   ];
 
   const roles = [

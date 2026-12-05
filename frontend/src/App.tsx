@@ -35,7 +35,7 @@ function RootGate() {
     );
   }
 
-  return isAuthenticated ? <AppLayout /> : <HomePage />;
+  return isAuthenticated ? <AppLayout /> : <Navigate to="/login" replace />;
 }
 
 export function App() {

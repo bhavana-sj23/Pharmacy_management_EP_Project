@@ -119,7 +119,7 @@ export const LoginPage: React.FC = () => {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/home')}
           className="text-slate-600 hover:text-slate-900 -ml-2"
         >
           <ArrowLeft className="w-4 h-4" />

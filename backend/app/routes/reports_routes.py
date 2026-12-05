@@ -59,6 +59,30 @@ def top_movers():
     )
     return jsonify({"items": items}), 200
 
+
+@reports_bp.route("/dead-stock", methods=["GET"])
+@jwt_required()
+@permission_required("reports:read")
+def dead_and_slow_stock():
+    user = get_current_user()
+    branch_id = request.args.get("branch_id") or user.branch_id
+    try:
+        lookback_days = int(request.args.get("lookback_days", 60))
+    except ValueError:
+        lookback_days = 60
+    try:
+        slow_threshold = int(request.args.get("slow_threshold", 5))
+    except ValueError:
+        slow_threshold = 5
+
+    data = ReportsService.get_dead_and_slow_stock(
+        org_id=user.organization_id,
+        branch_id=branch_id,
+        lookback_days=lookback_days,
+        slow_threshold_units=slow_threshold,
+    )
+    return jsonify(data), 200
+
 @reports_bp.route("/export/sales-csv", methods=["GET"])
 @jwt_required()
 @permission_required("reports:export")

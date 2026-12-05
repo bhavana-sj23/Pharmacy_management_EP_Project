@@ -677,3 +677,33 @@ export interface SupplierRecommendationsResponse {
   total_grns_analyzed: number;
   ai_summary: string;
 }
+
+export interface DeadStockItem {
+  product_id: string;
+  product_name: string;
+  generic_name?: string;
+  classification: 'dead_stock' | 'slow_mover';
+  current_stock: number;
+  batch_count: number;
+  units_sold: number;
+  last_sold_date: string | null;
+  days_since_last_sale: number | null;
+  earliest_expiry: string | null;
+  days_to_expiry: number | null;
+  stock_value: string;
+  mrp_value: string;
+  recommended_action: string;
+}
+
+export interface DeadStockReport {
+  lookback_days: number;
+  slow_threshold_units: number;
+  summary: {
+    dead_stock_count: number;
+    slow_mover_count: number;
+    dead_stock_value: string;
+    slow_mover_value: string;
+    total_tied_up_capital: string;
+  };
+  items: DeadStockItem[];
+}

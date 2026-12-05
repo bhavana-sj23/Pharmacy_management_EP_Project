@@ -400,6 +400,14 @@ export const reportsApi = {
     return api.get<{ items: TopMover[] }>(`/api/v1/reports/top-movers?${q.toString()}`);
   },
 
+  getDeadStockReport: (params?: { lookback_days?: number; slow_threshold?: number; branch_id?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.lookback_days) q.set('lookback_days', String(params.lookback_days));
+    if (params?.slow_threshold !== undefined) q.set('slow_threshold', String(params.slow_threshold));
+    if (params?.branch_id) q.set('branch_id', params.branch_id);
+    return api.get<import('../types').DeadStockReport>(`/api/v1/reports/dead-stock?${q.toString()}`);
+  },
+
   exportSalesCsvUrl: (params?: { from_date?: string; to_date?: string }) => {
     const q = new URLSearchParams();
     if (params?.from_date) q.set('from_date', params.from_date);

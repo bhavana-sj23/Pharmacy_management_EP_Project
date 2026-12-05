@@ -23,7 +23,7 @@ import {
   Cell,
 } from 'recharts';
 import { reportsApi } from '../services/api';
-import type { SalesAnalytics, HsnGstSummaryItem, TopMover } from '../types';
+import type { SalesAnalytics, HsnGstSummaryItem, TopMover, DeadStockReport } from '../types';
 
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
 
@@ -31,24 +31,29 @@ export const ReportsPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<SalesAnalytics | null>(null);
   const [gstSummary, setGstSummary] = useState<HsnGstSummaryItem[]>([]);
   const [topMovers, setTopMovers] = useState<TopMover[]>([]);
+  const [deadStock, setDeadStock] = useState<DeadStockReport | null>(null);
+  const [lookbackDays, setLookbackDays] = useState<number>(60);
+  const [deadFilter, setDeadFilter] = useState<'all' | 'dead_stock' | 'slow_mover'>('all');
   const [loading, setLoading] = useState(true);
 
   // Filters
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'overview' | 'gst' | 'movers'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'gst' | 'movers' | 'deadstock'>('overview');
 
   const fetchReports = async () => {
     try {
       setLoading(true);
-      const [salesRes, gstRes, moversRes] = await Promise.all([
+      const [salesRes, gstRes, moversRes, deadRes] = await Promise.all([
         reportsApi.getSalesAnalytics({ from_date: fromDate || undefined, to_date: toDate || undefined }),
         reportsApi.getHsnGstSummary({ from_date: fromDate || undefined, to_date: toDate || undefined }),
         reportsApi.getTopMovers({ limit: 10 }),
+        reportsApi.getDeadStockReport({ lookback_days: lookbackDays }),
       ]);
       setAnalytics(salesRes);
       setGstSummary(gstRes.items);
       setTopMovers(moversRes.items);
+      setDeadStock(deadRes);
     } catch (err) {
       console.error('Failed to load reports', err);
     } finally {
@@ -58,7 +63,7 @@ export const ReportsPage: React.FC = () => {
 
   useEffect(() => {
     fetchReports();
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, lookbackDays]);
 
   const handleDownloadCsv = async () => {
     try {
@@ -140,10 +145,10 @@ export const ReportsPage: React.FC = () => {
 
       {/* Date & Tab Filter Bar */}
       <div className="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-700/50 p-1 rounded-lg">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-slate-100 dark:bg-slate-700/50 p-1 rounded-lg">
           <button
             onClick={() => setActiveTab('overview')}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               activeTab === 'overview'
                 ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -153,7 +158,7 @@ export const ReportsPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('gst')}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               activeTab === 'gst'
                 ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -163,13 +168,23 @@ export const ReportsPage: React.FC = () => {
           </button>
           <button
             onClick={() => setActiveTab('movers')}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors cursor-pointer ${
+            className={`px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               activeTab === 'movers'
                 ? 'bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Top Movers
+          </button>
+          <button
+            onClick={() => setActiveTab('deadstock')}
+            className={`px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
+              activeTab === 'deadstock'
+                ? 'bg-white dark:bg-slate-800 text-rose-600 dark:text-rose-400 shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            Dead-Stock &amp; Slow Movers
           </button>
         </div>
 
@@ -405,7 +420,7 @@ export const ReportsPage: React.FC = () => {
             </table>
           </div>
         </div>
-      ) : (
+      ) : activeTab === 'movers' ? (
         /* Top Movers Table */
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 overflow-hidden">
           <div className="overflow-x-auto">
@@ -441,6 +456,144 @@ export const ReportsPage: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      ) : (
+        /* Dead-Stock & Slow-Mover Report */
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-rose-200 dark:border-rose-900/50 shadow-xs">
+              <span className="text-xs font-semibold text-rose-600 uppercase">Dead Stock (0 Sold)</span>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                {deadStock?.summary.dead_stock_count ?? 0} SKUs
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                ₹{deadStock?.summary.dead_stock_value ?? '0.00'} tied up
+              </div>
+            </div>
+            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-amber-200 dark:border-amber-900/50 shadow-xs">
+              <span className="text-xs font-semibold text-amber-600 uppercase">Slow Movers (&le;5 Sold)</span>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                {deadStock?.summary.slow_mover_count ?? 0} SKUs
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                ₹{deadStock?.summary.slow_mover_value ?? '0.00'} tied up
+              </div>
+            </div>
+            <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs">
+              <span className="text-xs font-semibold text-slate-500 uppercase">Total Tied-Up Capital</span>
+              <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">
+                ₹{deadStock?.summary.total_tied_up_capital ?? '0.00'}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Last {lookbackDays} days window
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'dead_stock', 'slow_mover'] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setDeadFilter(f)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition ${
+                      deadFilter === f
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {f === 'all' ? 'All Flagged' : f === 'dead_stock' ? 'Dead Stock Only' : 'Slow Movers Only'}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <span>Lookback:</span>
+                <select
+                  value={lookbackDays}
+                  onChange={(e) => setLookbackDays(Number(e.target.value))}
+                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800"
+                >
+                  <option value={30}>30 Days</option>
+                  <option value={60}>60 Days</option>
+                  <option value={90}>90 Days</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-100 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-bold uppercase">
+                    <th className="py-3 px-4">Product</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">In Stock</th>
+                    <th className="py-3 px-4 text-right">Sold ({lookbackDays}d)</th>
+                    <th className="py-3 px-4">Last Sold</th>
+                    <th className="py-3 px-4">Earliest Expiry</th>
+                    <th className="py-3 px-4 text-right">Tied-Up Cost</th>
+                    <th className="py-3 px-4">Suggested Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+                  {(deadStock?.items || [])
+                    .filter((it) => deadFilter === 'all' || it.classification === deadFilter)
+                    .map((it) => (
+                      <tr key={it.product_id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-slate-900 dark:text-white">{it.product_name}</div>
+                          {it.generic_name && (
+                            <div className="text-[11px] text-slate-500">{it.generic_name}</div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              it.classification === 'dead_stock'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {it.classification === 'dead_stock' ? 'Dead Stock' : 'Slow Mover'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-semibold text-slate-800 dark:text-slate-200">
+                          {it.current_stock}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-600">
+                          {it.units_sold}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">
+                          {it.last_sold_date || 'Never'}
+                        </td>
+                        <td className="py-3 px-4 text-slate-600">
+                          {it.earliest_expiry || '—'}
+                          {it.days_to_expiry !== null && (
+                            <span className="text-[10px] text-slate-400 ml-1">({it.days_to_expiry}d)</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
+                          ₹{it.stock_value}
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
+                          {it.recommended_action}
+                        </td>
+                      </tr>
+                    ))}
+                  {(!deadStock ||
+                    deadStock.items.filter((it) => deadFilter === 'all' || it.classification === deadFilter)
+                      .length === 0) && (
+                    <tr>
+                      <td colSpan={8} className="py-8 text-center text-slate-500">
+                        No dead-stock or slow-mover items found for the selected {lookbackDays}-day window.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

@@ -164,7 +164,7 @@ export const AuditLogPage: React.FC = () => {
         </div>
 
         {/* Footer info */}
-        <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
+        <div className="px-4 py-3 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>Showing {filteredLogs.length} of {total} total immutable audit records</span>
           <span className="font-medium">Shree Vinayaka Medicals Audit Service</span>
         </div>

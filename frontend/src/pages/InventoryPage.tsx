@@ -456,7 +456,7 @@ export const InventoryPage: React.FC = () => {
               </div>
 
               {formIsMedicine && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-slate-600 font-semibold mb-1">Generic / Salt Name</label>
                     <input
@@ -483,7 +483,7 @@ export const InventoryPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-600 font-semibold mb-1">Dosage Form</label>
                   <input
@@ -516,7 +516,7 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 font-semibold mb-1">HSN Code</label>
                   <input
@@ -543,7 +543,7 @@ export const InventoryPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-slate-600 font-semibold mb-1">Default MRP (₹)</label>
                   <input

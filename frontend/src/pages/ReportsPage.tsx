@@ -338,7 +338,7 @@ export const ReportsPage: React.FC = () => {
       ) : activeTab === 'gst' ? (
         /* HSN GST Summary Table */
         <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+          <div className="p-4 bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-emerald-600" />

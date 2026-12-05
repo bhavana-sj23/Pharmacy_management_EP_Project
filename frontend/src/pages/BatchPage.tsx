@@ -118,7 +118,7 @@ export const BatchPage: React.FC = () => {
         <div className="absolute -top-12 -right-12 w-56 h-56 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Panel Header */}
-        <div className="flex items-center justify-between gap-3 mb-4 relative z-10">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 relative z-10">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-purple-500/20 rounded-xl border border-purple-400/30">
               <Brain className="w-5 h-5 text-purple-300" />
@@ -313,7 +313,7 @@ export const BatchPage: React.FC = () => {
 
       {/* Batches Table for Selected Bucket */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
             <Layers className="w-4 h-4 text-slate-500" />
             {activeTab === 'expired' && 'Expired Batches (Block from Billing)'}

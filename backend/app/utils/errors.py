@@ -80,6 +80,16 @@ def register_error_handlers(app):
             }
         }), 405
 
+    @app.errorhandler(429)
+    def handle_429(err):
+        return jsonify({
+            "error": {
+                "code": "RATE_LIMIT_EXCEEDED",
+                "message": "Too many requests. Please wait a moment and try again.",
+                "details": {"limit": str(err.description) if hasattr(err, "description") else ""},
+            }
+        }), 429
+
     @app.errorhandler(500)
     def handle_server_error(err):
         return jsonify({

@@ -16,6 +16,7 @@ from app.models import (
     StockTransfer, StockTransferItem, SyncOutbox,
 )
 from app.utils.errors import register_error_handlers
+from app.extensions import limiter
 from app.routes.health_routes import health_bp
 from app.routes.api_v1 import api_v1_bp
 
@@ -31,10 +32,28 @@ def create_app(config_name=None):
     config_obj = config_by_name.get(config_name, config_by_name["development"])
     app.config.from_object(config_obj)
 
+    # Initialize Sentry error monitoring if DSN is configured
+    sentry_dsn = app.config.get("SENTRY_DSN")
+    if sentry_dsn and not app.config.get("TESTING", False):
+        try:
+            import sentry_sdk
+            from sentry_sdk.integrations.flask import FlaskIntegration
+
+            sentry_sdk.init(
+                dsn=sentry_dsn,
+                integrations=[FlaskIntegration()],
+                environment=app.config.get("SENTRY_ENVIRONMENT", "development"),
+                traces_sample_rate=app.config.get("SENTRY_TRACES_SAMPLE_RATE", 0.1),
+                send_default_pii=False,
+            )
+        except ImportError:
+            pass
+
     # Initialize extensions
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
+    limiter.init_app(app)
     CORS(
         app,
         resources={r"/*": {"origins": app.config.get("CORS_ORIGINS", "*")}},

@@ -42,6 +42,16 @@ class BaseConfig:
     else:
         CORS_ORIGINS = [o.strip() for o in raw_cors.split(",") if o.strip()]
 
+    # Rate Limiting (Flask-Limiter)
+    RATELIMIT_ENABLED = os.getenv("RATELIMIT_ENABLED", "true").lower() == "true"
+    RATELIMIT_STORAGE_URI = os.getenv("RATELIMIT_STORAGE_URI", "memory://")
+    RATELIMIT_HEADERS_ENABLED = True
+
+    # Error Monitoring (Sentry)
+    SENTRY_DSN = os.getenv("SENTRY_DSN", "")
+    SENTRY_ENVIRONMENT = os.getenv("FLASK_ENV", "development")
+    SENTRY_TRACES_SAMPLE_RATE = float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
+
 
 class DevelopmentConfig(BaseConfig):
     DEBUG = True
@@ -53,6 +63,7 @@ class TestingConfig(BaseConfig):
     DEBUG = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=15)
+    RATELIMIT_ENABLED = False
 
 
 class ProductionConfig(BaseConfig):

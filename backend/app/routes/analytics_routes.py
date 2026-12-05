@@ -18,6 +18,7 @@ from app.services.ai_analytics_service import (
 )
 from app.utils.decorators import get_current_user, permission_required
 from app.utils.errors import ValidationError
+from app.extensions import limiter
 
 analytics_bp = Blueprint("analytics", __name__)
 
@@ -183,6 +184,7 @@ def auto_transfer_route():
 # ---------------------------------------------------------------------------
 @analytics_bp.route("/chat", methods=["POST"])
 @jwt_required()
+@limiter.limit("20 per minute")
 def pharmacy_assistant_chat():
     """
     Staff & Store Co-Pilot chatbot endpoint.
@@ -206,6 +208,7 @@ def pharmacy_assistant_chat():
 # ---------------------------------------------------------------------------
 @analytics_bp.route("/scan-document", methods=["POST"])
 @jwt_required()
+@limiter.limit("10 per minute")
 def scan_document_route():
     """
     Scans a prescription or supplier bill image using Gemini Vision and returns

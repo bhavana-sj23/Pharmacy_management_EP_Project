@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from typing import Dict, Any, List, Optional
 from sqlalchemy import func, or_, and_
 
-from app.models.base import db
+from app.models.base import db, utc_now
 from app.models.sales import SalesInvoice, SalesInvoiceItem
 from app.models.inventory import Product
 from app.models.batch import Batch, StockMovement

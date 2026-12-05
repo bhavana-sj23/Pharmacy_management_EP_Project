@@ -1800,9 +1800,6 @@ def get_supplier_recommendations(
         min_cost_global = None
         avg_cost_global = None
 
-    lead_pool = [c["avg_lead_days"] for c in candidates if c["avg_lead_days"] is not None]
-    min_lead_global = min(lead_pool) if lead_pool else None
-
     for c in candidates:
         # Speed score (0..100)
         if c["avg_lead_days"] is not None:

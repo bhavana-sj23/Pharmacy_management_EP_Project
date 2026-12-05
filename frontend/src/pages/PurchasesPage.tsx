@@ -5,10 +5,14 @@ import {
   Plus,
   CheckCircle,
   Clock,
-  X
+  X,
+  Sparkles,
+  TrendingDown,
+  Zap,
+  Award,
 } from 'lucide-react';
-import { purchaseApi, supplierApi, inventoryApi } from '../services/api';
-import type { PurchaseOrder, GRN, Supplier, Product } from '../types';
+import { purchaseApi, supplierApi, inventoryApi, analyticsApi } from '../services/api';
+import type { PurchaseOrder, GRN, Supplier, Product, SupplierRecommendationsResponse } from '../types';
 import { DocumentScanner } from '../components/ui/DocumentScanner';
 
 export const PurchasesPage: React.FC = () => {
@@ -52,6 +56,37 @@ export const PurchasesPage: React.FC = () => {
   const [grnError, setGrnError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // AI Supplier Price & Lead-Time Recommender state
+  const [recProductId, setRecProductId] = useState('');
+  const [recData, setRecData] = useState<SupplierRecommendationsResponse | null>(null);
+  const [recLoading, setRecLoading] = useState(false);
+
+  // New PO modal
+  const [showPoModal, setShowPoModal] = useState(false);
+  const [poSupplierId, setPoSupplierId] = useState('');
+  const [poOrderDate, setPoOrderDate] = useState(new Date().toISOString().split('T')[0]);
+  const [poExpectedDate, setPoExpectedDate] = useState('');
+  const [poNotes, setPoNotes] = useState('');
+  const [poItems, setPoItems] = useState<Array<{
+    product_id: string;
+    quantity_ordered: number;
+    unit_rate: string;
+    discount_pct: string;
+    gst_rate: string;
+    free_quantity: number;
+  }>>([
+    {
+      product_id: '',
+      quantity_ordered: 50,
+      unit_rate: '100.00',
+      discount_pct: '0.00',
+      gst_rate: '12.00',
+      free_quantity: 0,
+    },
+  ]);
+  const [poError, setPoError] = useState('');
+  const [poSubmitting, setPoSubmitting] = useState(false);
+
   const fetchPurchases = async () => {
     try {
       setLoading(true);
@@ -78,6 +113,112 @@ export const PurchasesPage: React.FC = () => {
   useEffect(() => {
     fetchPurchases();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadRecs = async () => {
+      setRecLoading(true);
+      try {
+        const res = await analyticsApi.getSupplierRecommendations(recProductId || undefined);
+        if (active) setRecData(res);
+      } catch (err) {
+        console.error('Failed to load AI supplier recommendations', err);
+      } finally {
+        if (active) setRecLoading(false);
+      }
+    };
+    loadRecs();
+    return () => {
+      active = false;
+    };
+  }, [recProductId, grns.length]);
+
+  const openPoWithRecommendation = (
+    supplierId?: string,
+    leadDays?: number | null,
+    suggestedRate?: number | null
+  ) => {
+    const targetSupplier = supplierId || recData?.best_overall?.supplier_id || suppliers[0]?.id || '';
+    setPoSupplierId(targetSupplier);
+    const today = new Date();
+    setPoOrderDate(today.toISOString().split('T')[0]);
+    if (leadDays != null && leadDays >= 0) {
+      const exp = new Date(today);
+      exp.setDate(exp.getDate() + Math.max(1, Math.round(leadDays)));
+      setPoExpectedDate(exp.toISOString().split('T')[0]);
+    } else {
+      setPoExpectedDate('');
+    }
+
+    const chosenProd =
+      products.find((p) => p.id === recProductId) || products[0];
+    if (chosenProd) {
+      const rateVal =
+        suggestedRate != null && suggestedRate > 0
+          ? suggestedRate.toFixed(2)
+          : chosenProd.purchase_rate || '100.00';
+      setPoItems([
+        {
+          product_id: chosenProd.id,
+          quantity_ordered: 50,
+          unit_rate: rateVal,
+          discount_pct: '0.00',
+          gst_rate: chosenProd.gst_rate || '12.00',
+          free_quantity: 0,
+        },
+      ]);
+    }
+    setPoNotes(
+      supplierId
+        ? 'Raised via AI Supplier Price & Lead-Time Recommender'
+        : ''
+    );
+    setPoError('');
+    setShowPoModal(true);
+  };
+
+  const handlePoItemChange = (index: number, field: string, value: any) => {
+    const updated = [...poItems];
+    (updated[index] as any)[field] = value;
+    if (field === 'product_id') {
+      const p = products.find((prod) => prod.id === value);
+      if (p) {
+        updated[index].unit_rate = p.purchase_rate || '100.00';
+        updated[index].gst_rate = p.gst_rate || '12.00';
+      }
+    }
+    setPoItems(updated);
+  };
+
+  const handleCreatePo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPoError('');
+    if (!poSupplierId) {
+      setPoError('Please select a supplier.');
+      return;
+    }
+    if (poItems.some((i) => !i.product_id || i.quantity_ordered <= 0)) {
+      setPoError('Each item must have a valid product and quantity > 0.');
+      return;
+    }
+    setPoSubmitting(true);
+    try {
+      await purchaseApi.createOrder({
+        supplier_id: poSupplierId,
+        order_date: poOrderDate,
+        expected_delivery_date: poExpectedDate || undefined,
+        notes: poNotes || undefined,
+        items: poItems as any,
+      });
+      setShowPoModal(false);
+      setActiveTab('orders');
+      fetchPurchases();
+    } catch (err: any) {
+      setPoError(err?.error?.message || 'Failed to create Purchase Order');
+    } finally {
+      setPoSubmitting(false);
+    }
+  };
 
   const handleConfirmAndPostGrn = async (grnId: string, currentStatus: string) => {
     try {
@@ -166,15 +307,163 @@ export const PurchasesPage: React.FC = () => {
             Inward stock arrival from pharma distributors, batch generation, and invoice ledger reconciliation.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => openPoWithRecommendation()}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-semibold hover:bg-indigo-700 shadow-sm transition cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" />
+            Raise Purchase Order
+          </button>
           <button
             onClick={() => setShowGrnModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 shadow-sm transition"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             New GRN Inward Entry
           </button>
         </div>
+      </div>
+
+      {/* AI Supplier Price & Lead-Time Recommender */}
+      <div className="bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 rounded-2xl p-4 sm:p-5 text-white shadow-lg border border-indigo-500/30 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2 rounded-xl bg-indigo-500/20 border border-indigo-400/30 shrink-0">
+              <Sparkles className="w-5 h-5 text-indigo-300" />
+            </div>
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-white flex flex-wrap items-center gap-2">
+                AI Supplier Price &amp; Lead-Time Recommender
+                <span className="text-[10px] font-mono bg-indigo-500/20 text-indigo-200 px-2 py-0.5 rounded-full border border-indigo-400/30 uppercase tracking-wider">
+                  GRN Intelligence
+                </span>
+              </h2>
+              <p className="text-xs text-indigo-200/75 mt-0.5">
+                {recLoading
+                  ? 'Analyzing past GRNs, free schemes, and delivery lead times...'
+                  : recData?.ai_summary || 'Select a product to compare supplier net costs and delivery speed.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full sm:w-64 shrink-0">
+            <select
+              value={recProductId}
+              onChange={(e) => setRecProductId(e.target.value)}
+              aria-label="Filter AI supplier recommendation by product"
+              className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-xs text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-400"
+            >
+              <option value="" className="text-slate-900">
+                All Products (Overall GRN Ranking)
+              </option>
+              {products.map((p) => (
+                <option key={p.id} value={p.id} className="text-slate-900">
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {recData && recData.recommendations.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {recData.recommendations.slice(0, 3).map((rec, idx) => {
+              const isBest = idx === 0;
+              return (
+                <div
+                  key={rec.supplier_id}
+                  className={`rounded-xl p-3.5 border transition flex flex-col justify-between gap-3 ${
+                    isBest
+                      ? 'bg-emerald-500/10 border-emerald-400/40'
+                      : 'bg-white/5 border-white/10'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-white truncate">
+                          {rec.supplier_name}
+                        </div>
+                        <div className="text-[11px] text-slate-300">
+                          {rec.grn_count} GRN(s) · {rec.credit_days}d credit
+                        </div>
+                      </div>
+                      <span
+                        className={`text-xs font-extrabold px-2 py-0.5 rounded-lg shrink-0 ${
+                          isBest
+                            ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                            : 'bg-white/10 text-slate-200'
+                        }`}
+                      >
+                        {rec.ai_score}/100
+                      </span>
+                    </div>
+
+                    {rec.badges.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {rec.badges.map((b) => (
+                          <span
+                            key={b}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/25 text-indigo-200 border border-indigo-400/30"
+                          >
+                            {b === 'Lowest Net Cost' || b === 'Best Margin & Schemes' ? (
+                              <TrendingDown className="w-3 h-3 text-emerald-300" />
+                            ) : b === 'Fastest Delivery' ? (
+                              <Zap className="w-3 h-3 text-amber-300" />
+                            ) : (
+                              <Award className="w-3 h-3 text-sky-300" />
+                            )}
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                      <div className="bg-black/20 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 block text-[10px]">
+                          {recProductId ? 'Net Unit Cost' : 'Avg Margin'}
+                        </span>
+                        <span className="font-bold text-emerald-300">
+                          {recProductId
+                            ? rec.avg_net_cost !== null
+                              ? `₹${rec.avg_net_cost.toFixed(2)}`
+                              : 'No GRN yet'
+                            : `${rec.avg_margin_pct}%`}
+                        </span>
+                      </div>
+                      <div className="bg-black/20 rounded-lg px-2.5 py-1.5">
+                        <span className="text-slate-400 block text-[10px]">Lead Time</span>
+                        <span className="font-bold text-sky-300">
+                          {rec.avg_lead_days !== null ? `~${rec.avg_lead_days} days` : 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openPoWithRecommendation(
+                        rec.supplier_id,
+                        rec.avg_lead_days,
+                        rec.latest_net_cost ?? rec.avg_net_cost
+                      )
+                    }
+                    className={`w-full py-1.5 px-3 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      isBest
+                        ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                        : 'bg-white/10 hover:bg-white/20 text-white'
+                    }`}
+                  >
+                    Raise PO with {rec.supplier_name.split(' ')[0]} →
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Tabs */}
@@ -527,6 +816,215 @@ export const PurchasesPage: React.FC = () => {
                   className="px-5 py-2 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {submitting ? 'Creating GRN...' : 'Save & Confirm GRN'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Purchase Order Modal */}
+      {showPoModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-indigo-600" />
+                  Raise Purchase Order (PO)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Pre-scored with historical GRN net rates &amp; supplier lead times.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPoModal(false)}
+                className="text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {poError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg">
+                {poError}
+              </div>
+            )}
+
+            <form onSubmit={handleCreatePo} className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Supplier *</label>
+                  <select
+                    value={poSupplierId}
+                    onChange={(e) => setPoSupplierId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium"
+                    required
+                  >
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Order Date</label>
+                  <input
+                    type="date"
+                    value={poOrderDate}
+                    onChange={(e) => setPoOrderDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-700 font-semibold mb-1">Expected Delivery</label>
+                  <input
+                    type="date"
+                    value={poExpectedDate}
+                    onChange={(e) => setPoExpectedDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex justify-between items-center">
+                  <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+                    Order Line Items
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPoItems([
+                        ...poItems,
+                        {
+                          product_id: products[0]?.id || '',
+                          quantity_ordered: 50,
+                          unit_rate: products[0]?.purchase_rate || '100.00',
+                          discount_pct: '0.00',
+                          gst_rate: products[0]?.gst_rate || '12.00',
+                          free_quantity: 0,
+                        },
+                      ])
+                    }
+                    className="text-xs text-indigo-600 font-semibold hover:text-indigo-800"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+
+                {poItems.map((item, idx) => (
+                  <div key={idx} className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Product *</label>
+                        <select
+                          value={item.product_id}
+                          onChange={(e) => handlePoItemChange(idx, 'product_id', e.target.value)}
+                          className="w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white text-xs"
+                          required
+                        >
+                          <option value="">-- Choose Product --</option>
+                          {products.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Qty Ordered *</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={item.quantity_ordered}
+                          onChange={(e) =>
+                            handlePoItemChange(idx, 'quantity_ordered', parseInt(e.target.value) || 1)
+                          }
+                          className="w-full px-2 py-1.5 border border-slate-200 rounded-lg bg-white text-xs font-semibold"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-medium mb-1">Unit Rate (₹)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={item.unit_rate}
+                          onChange={(e) => handlePoItemChange(idx, 'unit_rate', e.target.value)}
+                          className="w-full px-2 py-1 border border-slate-200 rounded-md bg-white text-xs font-semibold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-medium mb-1">Free Qty</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={item.free_quantity}
+                          onChange={(e) =>
+                            handlePoItemChange(idx, 'free_quantity', parseInt(e.target.value) || 0)
+                          }
+                          className="w-full px-2 py-1 border border-slate-200 rounded-md bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-medium mb-1">Disc %</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={item.discount_pct}
+                          onChange={(e) => handlePoItemChange(idx, 'discount_pct', e.target.value)}
+                          className="w-full px-2 py-1 border border-slate-200 rounded-md bg-white text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-slate-500 font-medium mb-1">GST %</label>
+                        <select
+                          value={item.gst_rate}
+                          onChange={(e) => handlePoItemChange(idx, 'gst_rate', e.target.value)}
+                          className="w-full px-2 py-1 border border-slate-200 rounded-md bg-white text-xs"
+                        >
+                          <option value="0.00">0%</option>
+                          <option value="5.00">5%</option>
+                          <option value="12.00">12%</option>
+                          <option value="18.00">18%</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block text-slate-700 font-semibold mb-1">Notes</label>
+                <input
+                  type="text"
+                  placeholder="Optional delivery or scheme instructions..."
+                  value={poNotes}
+                  onChange={(e) => setPoNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowPoModal(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-lg text-slate-600 font-medium hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={poSubmitting}
+                  className="px-5 py-2 bg-indigo-600 text-white rounded-lg font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {poSubmitting ? 'Creating PO...' : 'Create Draft PO'}
                 </button>
               </div>
             </form>

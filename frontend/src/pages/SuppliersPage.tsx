@@ -6,10 +6,13 @@ import {
   Phone,
   Mail,
   Building,
-  X
+  X,
+  Sparkles,
+  Zap,
+  TrendingDown,
 } from 'lucide-react';
-import { supplierApi } from '../services/api';
-import type { Supplier } from '../types';
+import { supplierApi, analyticsApi } from '../services/api';
+import type { Supplier, SupplierRecommendationsResponse, SupplierRecommendation } from '../types';
 
 export const SuppliersPage: React.FC = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -29,18 +32,27 @@ export const SuppliersPage: React.FC = () => {
   const [formCreditLimit, setFormCreditLimit] = useState('100000');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [aiRecs, setAiRecs] = useState<SupplierRecommendationsResponse | null>(null);
 
   const fetchSuppliers = async () => {
     try {
       setLoading(true);
-      const res = await supplierApi.listSuppliers(searchQuery);
+      const [res, recRes] = await Promise.all([
+        supplierApi.listSuppliers(searchQuery),
+        analyticsApi.getSupplierRecommendations().catch(() => null),
+      ]);
       setSuppliers(res.items);
+      if (recRes) setAiRecs(recRes);
     } catch (err) {
       console.error('Failed to fetch suppliers', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const recBySupplier = new Map<string, SupplierRecommendation>(
+    (aiRecs?.recommendations || []).map((r) => [r.supplier_id, r])
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -129,6 +141,69 @@ export const SuppliersPage: React.FC = () => {
         />
       </div>
 
+      {/* AI Supplier Performance & Lead-Time Leaderboard */}
+      {aiRecs && aiRecs.recommendations.length > 0 && (
+        <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-slate-950 rounded-2xl p-4 sm:p-5 text-white border border-indigo-500/30 shadow-md space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/30">
+                <Sparkles className="w-4 h-4 text-indigo-300" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-white">
+                  AI Supplier Price &amp; Lead-Time Benchmarks
+                </h2>
+                <p className="text-xs text-indigo-200/75">{aiRecs.ai_summary}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-mono bg-white/10 px-2.5 py-1 rounded-full text-indigo-200">
+              {aiRecs.total_grns_analyzed} GRNs Analyzed
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            {aiRecs.best_overall && (
+              <div className="rounded-xl bg-white/5 border border-emerald-400/30 px-3 py-2.5">
+                <div className="text-[10px] uppercase font-bold text-emerald-300">AI Best Overall</div>
+                <div className="font-bold text-white mt-0.5 truncate">
+                  {aiRecs.best_overall.supplier_name}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  Score {aiRecs.best_overall.ai_score}/100 · {aiRecs.best_overall.grn_count} GRNs
+                </div>
+              </div>
+            )}
+            {aiRecs.lowest_cost_supplier && (
+              <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5">
+                <div className="text-[10px] uppercase font-bold text-sky-300 flex items-center gap-1">
+                  <TrendingDown className="w-3 h-3" /> Best Margin &amp; Schemes
+                </div>
+                <div className="font-bold text-white mt-0.5 truncate">
+                  {aiRecs.lowest_cost_supplier.supplier_name}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  {aiRecs.lowest_cost_supplier.avg_margin_pct}% avg margin ·{' '}
+                  {aiRecs.lowest_cost_supplier.free_scheme_pct}% free qty
+                </div>
+              </div>
+            )}
+            {aiRecs.fastest_delivery_supplier && (
+              <div className="rounded-xl bg-white/5 border border-white/10 px-3 py-2.5">
+                <div className="text-[10px] uppercase font-bold text-amber-300 flex items-center gap-1">
+                  <Zap className="w-3 h-3" /> Fastest Delivery
+                </div>
+                <div className="font-bold text-white mt-0.5 truncate">
+                  {aiRecs.fastest_delivery_supplier.supplier_name}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  ~{aiRecs.fastest_delivery_supplier.avg_lead_days} days avg lead time
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Supplier Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {loading ? (
@@ -140,19 +215,29 @@ export const SuppliersPage: React.FC = () => {
             No suppliers found. Click "Add Supplier" to register one.
           </div>
         ) : (
-          suppliers.map((s) => (
+          suppliers.map((s) => {
+            const rec = recBySupplier.get(s.id);
+            return (
             <div
               key={s.id}
               className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-emerald-300 transition space-y-4"
             >
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">{s.name}</h3>
+              <div className="flex justify-between items-start gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-slate-900 text-base truncate">{s.name}</h3>
                   <div className="text-xs font-mono text-slate-500 mt-0.5">Code: {s.code || '—'}</div>
                 </div>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {s.credit_days}d Credit
-                </span>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    {s.credit_days}d Credit
+                  </span>
+                  {rec && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                      <Sparkles className="w-2.5 h-2.5" />
+                      AI {rec.ai_score}/100
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-1.5 text-xs text-slate-600">
@@ -185,9 +270,30 @@ export const SuppliersPage: React.FC = () => {
                   <span className="text-slate-400 block text-[10px] uppercase font-semibold">Outstanding</span>
                   <span className="font-bold text-slate-900">₹{s.outstanding_balance}</span>
                 </div>
+                {rec && (
+                  <>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                        Avg Lead Time
+                      </span>
+                      <span className="font-semibold text-sky-700">
+                        {rec.avg_lead_days !== null ? `~${rec.avg_lead_days} days` : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-semibold">
+                        GRNs / Margin
+                      </span>
+                      <span className="font-semibold text-emerald-700">
+                        {rec.grn_count} GRNs · {rec.avg_margin_pct}%
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
-          ))
+            );
+          })
         )}
       </div>
 

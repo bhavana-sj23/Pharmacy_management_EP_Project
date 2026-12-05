@@ -636,3 +636,44 @@ export interface ScanDocumentResponse {
   extracted: Record<string, any>;
   matched_count: number;
 }
+
+export interface SupplierRecommendation {
+  supplier_id: string;
+  supplier_name: string;
+  supplier_code?: string;
+  credit_days: number;
+  rejection_rate_pct: number;
+  grn_count: number;
+  distinct_products_count: number;
+  total_spend: number;
+  avg_lead_days: number | null;
+  lead_source: 'observed_grn' | 'supplier_profile' | 'untracked';
+  avg_discount_pct: number;
+  free_scheme_pct: number;
+  avg_margin_pct: number;
+  last_grn_date: string | null;
+  has_supplied_product: boolean;
+  avg_net_cost: number | null;
+  min_net_cost: number | null;
+  latest_net_cost: number | null;
+  ai_score: number;
+  badges: string[];
+  reason: string;
+}
+
+export interface SupplierRecommendationsResponse {
+  product: {
+    id: string;
+    name: string;
+    generic_name?: string;
+    mrp: number;
+    purchase_rate: number;
+    gst_rate: number;
+  } | null;
+  recommendations: SupplierRecommendation[];
+  best_overall: SupplierRecommendation | null;
+  lowest_cost_supplier: SupplierRecommendation | null;
+  fastest_delivery_supplier: SupplierRecommendation | null;
+  total_grns_analyzed: number;
+  ai_summary: string;
+}

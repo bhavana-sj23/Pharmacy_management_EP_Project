@@ -546,4 +546,13 @@ export const analyticsApi = {
       image_base64: imageBase64,
       mime_type: mimeType,
     }),
+
+  getSupplierRecommendations: (productId?: string) => {
+    const q = new URLSearchParams();
+    if (productId) q.set('product_id', productId);
+    const qs = q.toString();
+    return api.get<import('../types').SupplierRecommendationsResponse>(
+      `/api/v1/analytics/supplier-recommendations${qs ? `?${qs}` : ''}`
+    );
+  },
 };

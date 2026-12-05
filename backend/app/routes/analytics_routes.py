@@ -14,6 +14,7 @@ from app.services.ai_analytics_service import (
     auto_create_transfer,
     ask_pharmacy_assistant,
     scan_document_with_gemini,
+    get_supplier_recommendations,
 )
 from app.utils.decorators import get_current_user, permission_required
 from app.utils.errors import ValidationError
@@ -223,4 +224,21 @@ def scan_document_route():
         image_base64=image_b64,
         mime_type=mime_type,
     )
+    return jsonify(result), 200
+
+
+# ---------------------------------------------------------------------------
+# GET /api/v1/analytics/supplier-recommendations
+# ---------------------------------------------------------------------------
+@analytics_bp.route("/supplier-recommendations", methods=["GET"])
+@jwt_required()
+def supplier_recommendations_route():
+    """
+    AI Supplier Price & Lead-Time Recommender.
+    Analyzes historical GRNs to recommend the lowest net-cost and fastest-delivery
+    supplier overall or for a specific product_id.
+    """
+    user = get_current_user()
+    product_id = request.args.get("product_id") or None
+    result = get_supplier_recommendations(user.organization_id, product_id=product_id)
     return jsonify(result), 200

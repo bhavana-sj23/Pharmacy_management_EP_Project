@@ -25,7 +25,7 @@ from app.models.base import db
 from app.models.batch import Batch, StockMovement
 from app.models.inventory import Product
 from app.models.organization import Branch
-from app.models.purchase import PurchaseOrder, PurchaseOrderItem, Supplier
+from app.models.purchase import PurchaseOrder, PurchaseOrderItem, GRN, GRNItem, Supplier
 from app.models.sales import SalesInvoice, SalesInvoiceItem
 from app.models.transfer import StockTransfer
 from app.services.purchase_service import PurchaseOrderService
@@ -1574,4 +1574,340 @@ def scan_document_with_gemini(
             "items": norm_items,
         },
         "matched_count": matched_count,
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. AI Supplier Price & Lead-Time Recommender (GRN Analytics)
+# ---------------------------------------------------------------------------
+
+def get_supplier_recommendations(
+    org_id: str,
+    product_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Analyzes historical GRNs, GRNItems, PurchaseOrders, and Supplier profiles
+    to rank suppliers by effective net unit cost (including free scheme qty and
+    discounts), observed PO-to-GRN lead time, rejection rate, and credit terms.
+    """
+    suppliers = (
+        db.session.query(Supplier)
+        .filter(Supplier.organization_id == org_id, Supplier.is_active == True)
+        .order_by(Supplier.name.asc())
+        .all()
+    )
+    if not suppliers:
+        return {
+            "product": None,
+            "recommendations": [],
+            "best_overall": None,
+            "lowest_cost_supplier": None,
+            "fastest_delivery_supplier": None,
+            "total_grns_analyzed": 0,
+            "ai_summary": "No active suppliers found. Add a supplier to start tracking GRN performance.",
+        }
+
+    product_info = None
+    if product_id:
+        prod = (
+            db.session.query(Product)
+            .filter(Product.organization_id == org_id, Product.id == product_id)
+            .first()
+        )
+        if prod:
+            product_info = {
+                "id": str(prod.id),
+                "name": prod.name,
+                "generic_name": prod.generic_name,
+                "mrp": float(prod.mrp or 0),
+                "purchase_rate": float(prod.purchase_rate or 0),
+                "gst_rate": float(prod.gst_rate or 12),
+            }
+
+    # Fetch all non-cancelled GRNs (posted/confirmed preferred, fallback to all)
+    grns = (
+        db.session.query(GRN)
+        .filter(
+            GRN.organization_id == org_id,
+            GRN.status.in_(["posted", "confirmed", "draft"]),
+        )
+        .order_by(GRN.receipt_date.desc())
+        .all()
+    )
+
+    # Map PO id -> order_date for actual lead-time calculation
+    po_ids = [g.purchase_order_id for g in grns if g.purchase_order_id]
+    po_dates: Dict[str, date] = {}
+    if po_ids:
+        pos = (
+            db.session.query(PurchaseOrder.id, PurchaseOrder.order_date)
+            .filter(PurchaseOrder.id.in_(po_ids))
+            .all()
+        )
+        for pid, odate in pos:
+            if odate:
+                po_dates[str(pid)] = odate
+
+    # Aggregate GRN stats per supplier
+    stats: Dict[str, Dict[str, Any]] = {}
+    for s in suppliers:
+        sid = str(s.id)
+        stats[sid] = {
+            "supplier": s,
+            "grn_count": 0,
+            "lead_days_samples": [],
+            "total_spend": 0.0,
+            "total_qty": 0,
+            "total_free_qty": 0,
+            "discount_samples": [],
+            "margin_samples": [],
+            "distinct_products": set(),
+            "last_grn_date": None,
+            # Product-specific metrics
+            "product_costs": [],
+            "product_qtys": 0,
+            "product_free_qtys": 0,
+            "product_last_rate": None,
+            "product_last_date": None,
+        }
+
+    for g in grns:
+        if not g.supplier_id or str(g.supplier_id) not in stats:
+            continue
+        sid = str(g.supplier_id)
+        st = stats[sid]
+        st["grn_count"] += 1
+        st["total_spend"] += float(g.total_amount or 0)
+        if g.receipt_date:
+            iso = g.receipt_date.isoformat()
+            if st["last_grn_date"] is None or iso > st["last_grn_date"]:
+                st["last_grn_date"] = iso
+
+        # Observed PO -> GRN lead time
+        if g.purchase_order_id and str(g.purchase_order_id) in po_dates and g.receipt_date:
+            po_date = po_dates[str(g.purchase_order_id)]
+            delta = (g.receipt_date - po_date).days
+            if 0 <= delta <= 60:
+                st["lead_days_samples"].append(float(delta))
+
+        for item in (g.items or []):
+            qty = int(item.quantity_received or 0)
+            free_q = int(item.free_quantity or 0)
+            total_u = qty + free_q
+            rate = float(item.unit_rate or 0)
+            disc = float(item.discount_pct or 0)
+            amt = float(item.amount or 0)
+            if amt <= 0 and qty > 0 and rate > 0:
+                amt = qty * rate * (1.0 - disc / 100.0)
+            eff_cost = (amt / total_u) if total_u > 0 else rate
+            mrp = float(item.mrp or 0)
+
+            st["total_qty"] += qty
+            st["total_free_qty"] += free_q
+            st["discount_samples"].append(disc)
+            st["distinct_products"].add(str(item.product_id))
+            if mrp > 0 and eff_cost > 0:
+                st["margin_samples"].append(((mrp - eff_cost) / mrp) * 100.0)
+
+            if product_id and str(item.product_id) == product_id and eff_cost > 0:
+                st["product_costs"].append(eff_cost)
+                st["product_qtys"] += qty
+                st["product_free_qtys"] += free_q
+                item_date = g.receipt_date.isoformat() if g.receipt_date else ""
+                if st["product_last_date"] is None or item_date >= st["product_last_date"]:
+                    st["product_last_date"] = item_date
+                    st["product_last_rate"] = eff_cost
+
+    # Build normalized candidate list
+    candidates: List[Dict[str, Any]] = []
+    for sid, st in stats.items():
+        s: Supplier = st["supplier"]
+        if st["lead_days_samples"]:
+            avg_lead = round(sum(st["lead_days_samples"]) / len(st["lead_days_samples"]), 1)
+            lead_source = "observed_grn"
+        elif s.avg_delivery_days is not None:
+            avg_lead = round(float(s.avg_delivery_days), 1)
+            lead_source = "supplier_profile"
+        else:
+            avg_lead = None
+            lead_source = "untracked"
+
+        bonus_pct = round(
+            (st["total_free_qty"] / st["total_qty"] * 100.0) if st["total_qty"] > 0 else 0.0,
+            1,
+        )
+        avg_disc = round(
+            (sum(st["discount_samples"]) / len(st["discount_samples"]))
+            if st["discount_samples"]
+            else 0.0,
+            1,
+        )
+        avg_margin = round(
+            (sum(st["margin_samples"]) / len(st["margin_samples"]))
+            if st["margin_samples"]
+            else 0.0,
+            1,
+        )
+        rejection_pct = round(float(s.rejection_rate_pct or 0), 2)
+
+        has_supplied_product = bool(st["product_costs"]) if product_id else (st["grn_count"] > 0)
+        avg_net_cost = (
+            round(sum(st["product_costs"]) / len(st["product_costs"]), 2)
+            if st["product_costs"]
+            else None
+        )
+        min_net_cost = round(min(st["product_costs"]), 2) if st["product_costs"] else None
+        latest_net_cost = (
+            round(st["product_last_rate"], 2) if st["product_last_rate"] is not None else None
+        )
+        product_bonus_pct = round(
+            (st["product_free_qtys"] / st["product_qtys"] * 100.0)
+            if st["product_qtys"] > 0
+            else 0.0,
+            1,
+        )
+
+        candidates.append({
+            "supplier_id": sid,
+            "supplier_name": s.name,
+            "supplier_code": s.code,
+            "credit_days": int(s.credit_days or 0),
+            "rejection_rate_pct": rejection_pct,
+            "grn_count": st["grn_count"],
+            "distinct_products_count": len(st["distinct_products"]),
+            "total_spend": round(st["total_spend"], 2),
+            "avg_lead_days": avg_lead,
+            "lead_source": lead_source,
+            "avg_discount_pct": avg_disc,
+            "free_scheme_pct": product_bonus_pct if product_id and has_supplied_product else bonus_pct,
+            "avg_margin_pct": avg_margin,
+            "last_grn_date": st["last_grn_date"],
+            "has_supplied_product": has_supplied_product,
+            "avg_net_cost": avg_net_cost,
+            "min_net_cost": min_net_cost,
+            "latest_net_cost": latest_net_cost,
+            "ai_score": 0.0,
+            "badges": [],
+            "reason": "",
+        })
+
+    # Score & rank
+    if product_id:
+        cost_pool = [c["avg_net_cost"] for c in candidates if c["avg_net_cost"] and c["avg_net_cost"] > 0]
+        min_cost_global = min(cost_pool) if cost_pool else None
+        avg_cost_global = (sum(cost_pool) / len(cost_pool)) if cost_pool else None
+    else:
+        min_cost_global = None
+        avg_cost_global = None
+
+    lead_pool = [c["avg_lead_days"] for c in candidates if c["avg_lead_days"] is not None]
+    min_lead_global = min(lead_pool) if lead_pool else None
+
+    for c in candidates:
+        # Speed score (0..100)
+        if c["avg_lead_days"] is not None:
+            speed_score = max(15.0, min(100.0, 100.0 - max(0.0, c["avg_lead_days"] - 1.0) * 11.0))
+        else:
+            speed_score = 45.0
+
+        # Reliability + Credit score (0..100)
+        rel_score = max(0.0, 92.0 - c["rejection_rate_pct"] * 5.0) + min(8.0, c["credit_days"] / 7.5)
+
+        if product_id:
+            if c["has_supplied_product"] and c["avg_net_cost"] and min_cost_global:
+                cost_score = min(100.0, (min_cost_global / c["avg_net_cost"]) * 100.0)
+                score = 0.50 * cost_score + 0.30 * speed_score + 0.20 * rel_score
+            else:
+                # Never supplied this exact product: rank below direct GRN matches
+                score = 0.35 * (0.55 * speed_score + 0.45 * rel_score)
+        else:
+            savings_score = min(
+                100.0,
+                40.0 + c["avg_margin_pct"] * 1.4 + c["avg_discount_pct"] * 2.0 + c["free_scheme_pct"] * 2.5,
+            )
+            activity_bonus = min(10.0, c["grn_count"] * 2.0)
+            score = min(100.0, 0.35 * savings_score + 0.35 * speed_score + 0.20 * rel_score + activity_bonus)
+
+        c["ai_score"] = round(score, 1)
+
+    candidates.sort(key=lambda x: (x["ai_score"], x["grn_count"]), reverse=True)
+
+    # Identify winners & attach badges
+    best_overall = candidates[0] if candidates else None
+    if product_id:
+        cost_candidates = [c for c in candidates if c["has_supplied_product"] and c["avg_net_cost"] is not None]
+    else:
+        cost_candidates = sorted(
+            [c for c in candidates if c["grn_count"] > 0],
+            key=lambda x: (x["avg_margin_pct"] + x["avg_discount_pct"] + x["free_scheme_pct"]),
+            reverse=True,
+        )
+
+    lowest_cost_supplier = (
+        min(cost_candidates, key=lambda x: x["avg_net_cost"])
+        if product_id and cost_candidates
+        else (cost_candidates[0] if cost_candidates else None)
+    )
+
+    lead_candidates = [c for c in candidates if c["avg_lead_days"] is not None]
+    fastest_delivery_supplier = (
+        min(lead_candidates, key=lambda x: x["avg_lead_days"]) if lead_candidates else None
+    )
+
+    for c in candidates:
+        badges = []
+        if best_overall and c["supplier_id"] == best_overall["supplier_id"]:
+            badges.append("AI Best Pick")
+        if lowest_cost_supplier and c["supplier_id"] == lowest_cost_supplier["supplier_id"]:
+            badges.append("Lowest Net Cost" if product_id else "Best Margin & Schemes")
+        if fastest_delivery_supplier and c["supplier_id"] == fastest_delivery_supplier["supplier_id"]:
+            badges.append("Fastest Delivery")
+        c["badges"] = badges
+
+        reasons = []
+        if product_id and c["avg_net_cost"] is not None:
+            if avg_cost_global and avg_cost_global > c["avg_net_cost"]:
+                save_pct = ((avg_cost_global - c["avg_net_cost"]) / avg_cost_global) * 100.0
+                reasons.append(f"₹{c['avg_net_cost']:.2f}/unit ({save_pct:.1f}% below avg)")
+            else:
+                reasons.append(f"₹{c['avg_net_cost']:.2f}/unit net rate")
+        elif c["avg_margin_pct"] > 0:
+            reasons.append(f"{c['avg_margin_pct']:.1f}% avg margin")
+
+        if c["avg_lead_days"] is not None:
+            reasons.append(f"~{c['avg_lead_days']}d delivery")
+        if c["free_scheme_pct"] > 0:
+            reasons.append(f"{c['free_scheme_pct']}% free scheme")
+        if c["credit_days"] > 0:
+            reasons.append(f"{c['credit_days']}d credit")
+        c["reason"] = " · ".join(reasons) if reasons else "Active supplier (no GRN history yet)"
+
+    # Build concise AI Summary
+    if best_overall and product_id and product_info and best_overall["has_supplied_product"]:
+        lead_txt = f"{best_overall['avg_lead_days']} days" if best_overall["avg_lead_days"] is not None else "standard lead time"
+        ai_summary = (
+            f"Recommended supplier for {product_info['name']}: {best_overall['supplier_name']} "
+            f"(AI Score {best_overall['ai_score']}/100) — ₹{best_overall['avg_net_cost']:.2f} effective net rate "
+            f"with ~{lead_txt} delivery and {best_overall['credit_days']}d credit."
+        )
+    elif best_overall and best_overall["grn_count"] > 0:
+        lead_txt = f"{best_overall['avg_lead_days']}d avg delivery" if best_overall["avg_lead_days"] is not None else "reliable fulfillment"
+        ai_summary = (
+            f"Top overall distributor from {len(grns)} GRN(s): {best_overall['supplier_name']} "
+            f"(AI Score {best_overall['ai_score']}/100) with {lead_txt}, "
+            f"{best_overall['avg_margin_pct']}% avg margin, and {best_overall['rejection_rate_pct']}% rejection rate."
+        )
+    else:
+        ai_summary = (
+            "Record more GRNs to unlock historical price-per-unit and PO-to-GRN lead-time benchmarks."
+        )
+
+    return {
+        "product": product_info,
+        "recommendations": candidates,
+        "best_overall": best_overall,
+        "lowest_cost_supplier": lowest_cost_supplier,
+        "fastest_delivery_supplier": fastest_delivery_supplier,
+        "total_grns_analyzed": len(grns),
+        "ai_summary": ai_summary,
     }

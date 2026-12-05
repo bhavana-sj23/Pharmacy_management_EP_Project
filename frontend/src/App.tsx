@@ -4,7 +4,6 @@ import { OfflineProvider } from './context/OfflineContext';
 import { AppLayout } from './components/layout/AppLayout';
 import { ProtectedRoute } from './components/layout/ProtectedRoute';
 
-import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { POSPage } from './pages/POSPage';
@@ -44,14 +43,14 @@ export function App() {
       <AuthProvider>
         <OfflineProvider>
           <Routes>
-            {/* Public Home & Login Routes */}
-            <Route path="/home" element={<HomePage />} />
+            {/* Public Login Route (redirect /home directly to /login) */}
+            <Route path="/home" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<LoginPage />} />
 
             {/* Public E-Invoice Route (Scannable QR Download) */}
             <Route path="/invoice/:id" element={<PublicInvoicePage />} />
 
-            {/* Root Route: Public HomePage when logged out, Dashboard when logged in */}
+            {/* Root Route: Redirect directly to /login when logged out, Dashboard when logged in */}
             <Route path="/" element={<RootGate />}>
               <Route index element={<DashboardPage />} />
             </Route>

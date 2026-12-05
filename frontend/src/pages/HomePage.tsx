@@ -26,7 +26,6 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
 import { HomePharmacy3D } from '../components/home/HomePharmacy3D';
-import { PharmacyChatbot } from '../components/layout/PharmacyChatbot';
 import { cn } from '../lib/utils';
 
 type ShowcaseTab = 'ai' | 'pos' | 'compliance';
@@ -623,8 +622,6 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </footer>
-
-      <PharmacyChatbot publicMode />
     </div>
   );
 };

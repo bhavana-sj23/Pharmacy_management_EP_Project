@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { auditApi, orgApi, inventoryApi, batchApi, posApi, analyticsApi } from '../services/api';
 import type { AuditLogItem, ExpirySummary, CashRegisterSession, DemandAlert, SeasonalSurgeItem } from '../types';
-import { Pharmacy3DScene } from '../components/dashboard/Pharmacy3DScene';
 import { 
   ShoppingCart, 
   Package, 
@@ -12,7 +11,6 @@ import {
   ArrowRight,
   Activity,
   Clock,
-  Sparkles,
   Layers,
   Brain,
   TrendingDown,
@@ -21,7 +19,10 @@ import {
   Snowflake,
   Zap,
   AlertTriangle,
-  CheckCircle2
+  CheckCircle2,
+  Calendar,
+  FileText,
+  Cross
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
@@ -128,69 +129,110 @@ export const DashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full min-w-0">
-      {/* Top 3D Interactive Hero Banner */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/80 rounded-2xl sm:rounded-3xl p-4 sm:p-8 text-white shadow-xl border border-emerald-500/20">
-        {/* Glow ambient background circles */}
-        <div className="absolute -top-24 -left-24 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-24 -right-24 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+      {/* Top Light-Mint Pharmacy Hero Banner */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/70 rounded-2xl sm:rounded-3xl p-4 sm:p-7 lg:p-8 text-slate-900 shadow-sm border border-emerald-200/80">
+        {/* Soft mint decorative wave & glow */}
+        <div className="pointer-events-none absolute -top-24 -right-20 w-80 h-80 bg-emerald-200/35 rounded-full blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 right-1/4 w-72 h-72 bg-teal-200/30 rounded-full blur-3xl" />
+        <svg
+          className="pointer-events-none hidden lg:block absolute right-0 bottom-0 h-full w-1/2 text-emerald-100/70"
+          viewBox="0 0 400 300"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M120,0 C180,90 80,200 180,300 L400,300 L400,0 Z"
+            fill="currentColor"
+          />
+        </svg>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
-          {/* Left Column: Branding, Title & Quick Launch */}
-          <div className="lg:col-span-7 space-y-3 sm:space-y-4">
+          {/* Left Column: Branding, KPI Cards & Quick Launch */}
+          <div className="lg:col-span-7 space-y-3.5 sm:space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full border border-emerald-500/30 font-mono">
-                <Store className="w-3.5 h-3.5" />
-                {activeBranch?.name || 'Main Counter'} ({activeBranch?.code || 'MAIN'})
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider bg-emerald-100/90 text-emerald-800 px-3 py-1 rounded-full border border-emerald-300/80">
+                <Store className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                <span className="truncate max-w-[200px] sm:max-w-none">
+                  {activeBranch?.name || 'Main Store Counter'} ({activeBranch?.code || 'MAIN'})
+                </span>
               </span>
-              <span className="inline-flex items-center gap-1 text-xs text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-medium text-slate-700 bg-white/90 px-3 py-1 rounded-full border border-slate-200/90 shadow-2xs">
+                <ShieldCheck className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                 GST &amp; Drug Law Compliant
               </span>
             </div>
 
             <div>
-              <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-emerald-200 bg-clip-text text-transparent">
-                Shree Vinayaka Medicals
-              </h1>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1 sm:mt-2 max-w-xl leading-relaxed">
-                Welcome back, <strong className="text-white font-semibold">{user?.full_name}</strong> ({user?.role?.display_name}). 
-                <span className="hidden sm:inline"> Live inventory, smart batch allocation, and sales tax invoicing are active for this counter.</span>
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="h-9 w-9 sm:h-11 sm:w-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                  <Cross className="w-5 h-5 sm:w-6 sm:h-6 fill-white" />
+                </div>
+                <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                  Shree Vinayaka Medicals
+                </h1>
+              </div>
+              <p className="text-slate-600 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed">
+                Welcome back, <strong className="text-emerald-700 font-semibold">{user?.full_name}</strong> ({user?.role?.display_name}).
+                <span className="block sm:inline"> Live inventory, smart batch allocation, and sales tax invoicing are active for this counter.</span>
               </p>
             </div>
 
-            {/* Quick Live KPI Pills inside Banner */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-              <div className="bg-slate-900/80 backdrop-blur-md p-3 rounded-xl border border-slate-700/60">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Total Catalog</span>
-                <span className="text-lg font-bold text-white mt-0.5 block">{totalProducts} Products</span>
+            {/* 4 Pastel Live KPI Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+              <div className="bg-emerald-50/90 backdrop-blur-xs p-2.5 sm:p-3 rounded-xl border border-emerald-200/80 shadow-2xs flex items-center gap-2.5 min-w-0">
+                <div className="h-8 w-8 rounded-lg bg-white border border-emerald-200 flex items-center justify-center shrink-0">
+                  <Package className="w-4 h-4 text-emerald-600" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 block font-medium truncate">Total Catalog</span>
+                  <span className="text-sm sm:text-base font-extrabold text-slate-900 block truncate">{totalProducts} Products</span>
+                </div>
               </div>
-              <div className="bg-slate-900/80 backdrop-blur-md p-3 rounded-xl border border-slate-700/60">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Near Expiry (≤30d)</span>
-                <span className="text-lg font-bold text-amber-400 mt-0.5 block">
-                  {expirySummary ? expirySummary.expiring_30.count : '0'} Batches
-                </span>
+
+              <div className="bg-amber-50/90 backdrop-blur-xs p-2.5 sm:p-3 rounded-xl border border-amber-200/80 shadow-2xs flex items-center gap-2.5 min-w-0">
+                <div className="h-8 w-8 rounded-lg bg-white border border-amber-200 flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4 text-amber-600" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 block font-medium truncate">Near Expiry (≤30D)</span>
+                  <span className="text-sm sm:text-base font-extrabold text-amber-700 block truncate">
+                    {expirySummary ? expirySummary.expiring_30.count : '0'} Batches
+                  </span>
+                </div>
               </div>
-              <div className="bg-slate-900/80 backdrop-blur-md p-3 rounded-xl border border-slate-700/60">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Bills Issued</span>
-                <span className="text-lg font-bold text-emerald-400 mt-0.5 block">{todayBillsCount} Invoices</span>
+
+              <div className="bg-sky-50/90 backdrop-blur-xs p-2.5 sm:p-3 rounded-xl border border-sky-200/80 shadow-2xs flex items-center gap-2.5 min-w-0">
+                <div className="h-8 w-8 rounded-lg bg-white border border-sky-200 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4 text-sky-600" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 block font-medium truncate">Bills Issued</span>
+                  <span className="text-sm sm:text-base font-extrabold text-sky-900 block truncate">{todayBillsCount} Invoices</span>
+                </div>
               </div>
-              <div className="bg-slate-900/80 backdrop-blur-md p-3 rounded-xl border border-slate-700/60">
-                <span className="text-[10px] text-slate-400 uppercase tracking-wider block font-semibold">Till Status</span>
-                <span className="text-sm font-bold text-sky-400 mt-1 block">
-                  {registerSession && registerSession.status === 'open' ? 'Shift Active' : 'Till Closed'}
-                </span>
+
+              <div className="bg-purple-50/90 backdrop-blur-xs p-2.5 sm:p-3 rounded-xl border border-purple-200/80 shadow-2xs flex items-center gap-2.5 min-w-0">
+                <div className="h-8 w-8 rounded-lg bg-white border border-purple-200 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4 text-purple-600" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[10px] sm:text-[11px] text-slate-500 block font-medium truncate">Till Status</span>
+                  <span className="text-sm sm:text-base font-extrabold text-purple-800 block truncate">
+                    {registerSession && registerSession.status === 'open' ? 'Shift Active' : 'Till Closed'}
+                  </span>
+                </div>
               </div>
             </div>
 
             {hasPermission('pos:read') && (
-              <div className="pt-2">
+              <div className="pt-1">
                 <button
                   onClick={() => navigate('/pos')}
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 font-bold text-white shadow-lg shadow-emerald-950/40 hover:shadow-xl transition-all text-sm group"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 hover:from-emerald-800 hover:to-teal-800 font-bold text-white shadow-md shadow-emerald-900/15 hover:shadow-lg transition-all text-xs sm:text-sm group cursor-pointer"
                 >
                   <ShoppingCart className="w-4 h-4 group-hover:scale-110 transition-transform" />
                   <span>Launch POS Counter Terminal</span>
-                  <kbd className="bg-emerald-800/80 px-2 py-0.5 rounded-md text-xs font-mono font-medium ml-1">
+                  <kbd className="bg-emerald-950/50 border border-emerald-400/30 px-2 py-0.5 rounded-md text-xs font-mono font-semibold ml-1">
                     F2
                   </kbd>
                 </button>
@@ -198,9 +240,102 @@ export const DashboardPage: React.FC = () => {
             )}
           </div>
 
-          {/* Right Column: Three.js Interactive 3D Canvas */}
-          <div className="lg:col-span-5 h-[240px] sm:h-[280px] w-full flex items-center justify-center relative">
-            <Pharmacy3DScene />
+          {/* Right Column: Clean Responsive Pharmacy Counter Illustration */}
+          <div className="lg:col-span-5 flex items-center justify-center relative">
+            <div className="w-full max-w-[380px] sm:max-w-[420px] lg:max-w-full rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-600/10 via-teal-50/70 to-white border border-emerald-200/60 p-3 sm:p-4 shadow-inner">
+              <svg
+                viewBox="0 0 420 250"
+                className="w-full h-auto drop-shadow-sm"
+                role="img"
+                aria-label="Modern pharmacy counter with POS terminal, receipt printer, barcode scanner, and medicine shelves"
+              >
+                <defs>
+                  <linearGradient id="wallGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor="#059669" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                  </linearGradient>
+                  <linearGradient id="deskGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10b981" />
+                    <stop offset="100%" stopColor="#047857" />
+                  </linearGradient>
+                </defs>
+
+                {/* Background pharmacy wall & shelves */}
+                <rect x="130" y="10" width="280" height="175" rx="18" fill="url(#wallGrad)" opacity="0.92" />
+                {/* Glowing Medical Cross on Wall */}
+                <rect x="155" y="34" width="46" height="46" rx="10" fill="#ecfdf5" opacity="0.22" />
+                <path d="M174 42 h8 v11 h11 v8 h-11 v11 h-8 v-11 h-11 v-8 h11 z" fill="#ffffff" />
+
+                {/* Medicine Shelves */}
+                <rect x="220" y="28" width="172" height="8" rx="3" fill="#ecfdf5" opacity="0.85" />
+                <rect x="220" y="72" width="172" height="8" rx="3" fill="#ecfdf5" opacity="0.85" />
+                <rect x="220" y="116" width="172" height="8" rx="3" fill="#ecfdf5" opacity="0.85" />
+
+                {/* Shelf Boxes */}
+                <rect x="228" y="12" width="22" height="16" rx="2" fill="#bfdbfe" />
+                <rect x="256" y="14" width="18" height="14" rx="2" fill="#fde68a" />
+                <rect x="282" y="12" width="26" height="16" rx="2" fill="#ffffff" />
+                <rect x="316" y="13" width="20" height="15" rx="2" fill="#a7f3d0" />
+                <rect x="344" y="12" width="32" height="16" rx="2" fill="#e0f2fe" />
+
+                <rect x="230" y="54" width="26" height="18" rx="2" fill="#ffffff" />
+                <rect x="262" y="56" width="22" height="16" rx="2" fill="#93c5fd" />
+                <rect x="292" y="54" width="24" height="18" rx="2" fill="#d1fae5" />
+                <rect x="324" y="55" width="20" height="17" rx="2" fill="#fef3c7" />
+                <rect x="352" y="54" width="28" height="18" rx="2" fill="#ffffff" />
+
+                <rect x="228" y="98" width="28" height="18" rx="2" fill="#a7f3d0" />
+                <rect x="264" y="100" width="22" height="16" rx="2" fill="#ffffff" />
+                <rect x="294" y="98" width="26" height="18" rx="2" fill="#bae6fd" />
+                <rect x="328" y="99" width="24" height="17" rx="2" fill="#ffffff" />
+
+                {/* Decorative potted plant on left */}
+                <ellipse cx="46" cy="176" rx="18" ry="6" fill="#cbd5e1" opacity="0.5" />
+                <rect x="36" y="150" width="20" height="24" rx="4" fill="#e2e8f0" />
+                <circle cx="46" cy="134" r="14" fill="#34d399" opacity="0.7" />
+                <circle cx="36" cy="142" r="10" fill="#10b981" opacity="0.75" />
+                <circle cx="56" cy="142" r="10" fill="#6ee7b7" opacity="0.75" />
+
+                {/* White Countertop & Emerald Desk */}
+                <rect x="16" y="176" width="388" height="14" rx="6" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />
+                <path d="M24 190 h372 v50 a12 12 0 0 1 -12 12 h-348 a12 12 0 0 1 -12 -12 z" fill="url(#deskGrad)" />
+
+                {/* Medicine Box, Syrup Bottle & Blister Pack on Counter */}
+                <rect x="44" y="148" width="48" height="28" rx="4" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.2" />
+                <rect x="44" y="167" width="48" height="9" fill="#10b981" />
+                <path d="M65 153 h5 v4 h4 v5 h-4 v4 h-5 v-4 h-4 v-5 h4 z" fill="#059669" />
+
+                {/* Syrup Bottle */}
+                <rect x="102" y="138" width="22" height="38" rx="4" fill="#78350f" />
+                <rect x="106" y="130" width="14" height="8" rx="2" fill="#cbd5e1" />
+                <rect x="104" y="150" width="18" height="14" rx="1" fill="#fef3c7" />
+
+                {/* Blister Pack */}
+                <rect x="92" y="164" width="42" height="12" rx="4" fill="#e0f2fe" stroke="#38bdf8" strokeWidth="1" />
+                <circle cx="101" cy="170" r="3" fill="#0284c7" />
+                <circle cx="113" cy="170" r="3" fill="#0284c7" />
+                <circle cx="125" cy="170" r="3" fill="#0284c7" />
+
+                {/* POS Touchscreen Terminal */}
+                <path d="M188 176 l10 -34 h22 l10 34 z" fill="#334155" />
+                <rect x="156" y="90" width="106" height="68" rx="8" fill="#0f172a" stroke="#334155" strokeWidth="2" />
+                <rect x="163" y="97" width="92" height="52" rx="4" fill="#ecfdf5" />
+                <rect x="168" y="102" width="52" height="8" rx="2" fill="#10b981" />
+                <rect x="168" y="114" width="82" height="6" rx="2" fill="#cbd5e1" />
+                <rect x="168" y="124" width="64" height="6" rx="2" fill="#cbd5e1" />
+                <rect x="218" y="135" width="32" height="10" rx="3" fill="#059669" />
+
+                {/* Thermal Receipt Printer */}
+                <rect x="278" y="148" width="56" height="28" rx="6" fill="#1e293b" />
+                <polygon points="292,148 320,148 324,126 296,126" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
+                <line x1="298" y1="133" x2="318" y2="133" stroke="#94a3b8" strokeWidth="1.5" />
+                <line x1="296" y1="139" x2="314" y2="139" stroke="#cbd5e1" strokeWidth="1.5" />
+
+                {/* Handheld Barcode Scanner */}
+                <path d="M356 176 l8 -32 l18 -6 l4 12 l-16 6 l-4 20 z" fill="#1e293b" />
+                <rect x="346" y="170" width="26" height="6" rx="3" fill="#334155" />
+              </svg>
+            </div>
           </div>
         </div>
       </div>

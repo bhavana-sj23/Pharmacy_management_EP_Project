@@ -554,6 +554,7 @@ export const POSPage: React.FC = () => {
     try {
       stopSpeaking();
       let finalTranscript = '';
+      let latestTranscript = '';
       const recognition = new SpeechRecognition();
       recognition.lang = 'en-IN';
       recognition.interimResults = true;
@@ -566,6 +567,7 @@ export const POSPage: React.FC = () => {
           .join(' ')
           .trim();
         if (transcript) {
+          latestTranscript = transcript;
           setSubstituteBanner(null);
           setSearchQuery(transcript);
           searchInputRef.current?.focus();
@@ -577,16 +579,21 @@ export const POSPage: React.FC = () => {
       };
       recognition.onerror = (event: any) => {
         setIsListening(false);
-        if (event.error === 'not-allowed') {
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
           setVoiceError('Microphone access blocked — please allow mic permission.');
+        } else if (event.error === 'network') {
+          setVoiceError('Speech service unreachable — check internet connection in Chrome/Edge.');
+        } else if (event.error === 'no-speech') {
+          setVoiceError('No speech detected — tap mic and speak medicine name.');
         } else if (event.error !== 'aborted') {
           setVoiceError('Could not hear clearly — tap mic and try again.');
         }
       };
       recognition.onend = () => {
         setIsListening(false);
-        if (finalTranscript) {
-          executeVoiceCartAdd(finalTranscript);
+        const resolved = (finalTranscript || latestTranscript).trim();
+        if (resolved) {
+          executeVoiceCartAdd(resolved);
         }
       };
 

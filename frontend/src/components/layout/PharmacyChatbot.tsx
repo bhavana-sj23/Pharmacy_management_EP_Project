@@ -110,6 +110,7 @@ export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = f
   const [sending, setSending] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -195,6 +196,7 @@ export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = f
   };
 
   const handleToggleVoice = () => {
+    setVoiceError(null);
     if (isListening) {
       recognitionRef.current?.stop?.();
       setIsListening(false);
@@ -202,37 +204,61 @@ export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = f
     }
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
+    if (!SpeechRecognition) {
+      setVoiceError('Voice input requires Chrome or Edge over HTTPS / localhost.');
+      return;
+    }
 
-    stopSpeaking();
-    let finalTranscript = '';
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'en-IN';
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
+    try {
+      stopSpeaking();
+      let finalTranscript = '';
+      let latestTranscript = '';
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
 
-    recognition.onstart = () => setIsListening(true);
-    recognition.onresult = (event: any) => {
-      const text = Array.from(event.results)
-        .map((r: any) => r[0]?.transcript || '')
-        .join(' ')
-        .trim();
-      setInput(text);
-      const last = event.results[event.results.length - 1];
-      if (last?.isFinal) {
-        finalTranscript = text;
-      }
-    };
-    recognition.onerror = () => setIsListening(false);
-    recognition.onend = () => {
+      recognition.onstart = () => setIsListening(true);
+      recognition.onresult = (event: any) => {
+        const text = Array.from(event.results)
+          .map((r: any) => r[0]?.transcript || '')
+          .join(' ')
+          .trim();
+        if (text) {
+          latestTranscript = text;
+          setInput(text);
+        }
+        const last = event.results[event.results.length - 1];
+        if (last?.isFinal) {
+          finalTranscript = text;
+        }
+      };
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        if (event?.error === 'not-allowed' || event?.error === 'service-not-allowed') {
+          setVoiceError('Microphone blocked — allow mic permission in browser site settings.');
+        } else if (event?.error === 'network') {
+          setVoiceError('Speech service unreachable — check internet or use Chrome/Edge.');
+        } else if (event?.error === 'no-speech') {
+          setVoiceError('No speech detected — tap mic and speak clearly.');
+        } else if (event?.error !== 'aborted') {
+          setVoiceError(`Voice error (${event?.error || 'unknown'}) — please try again.`);
+        }
+      };
+      recognition.onend = () => {
+        setIsListening(false);
+        const toSend = (finalTranscript || latestTranscript).trim();
+        if (toSend) {
+          sendMessage(toSend);
+        }
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
       setIsListening(false);
-      if (finalTranscript.trim()) {
-        sendMessage(finalTranscript.trim());
-      }
-    };
-
-    recognitionRef.current = recognition;
-    recognition.start();
+      setVoiceError('Unable to start microphone.');
+    }
   };
 
   const latestAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
@@ -502,6 +528,13 @@ export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = f
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Voice error notice */}
+          {voiceError && (
+            <div className="px-3.5 py-1.5 bg-rose-50 border-t border-rose-200 text-[11px] text-rose-700 font-medium">
+              {voiceError}
             </div>
           )}
 

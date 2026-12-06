@@ -18,6 +18,9 @@ export function stopSpeaking(): void {
 export function speakText(text: string, lang = 'en-IN'): void {
   if (!isSpeechSynthesisSupported() || !text.trim()) return;
   window.speechSynthesis.cancel();
+  if (window.speechSynthesis.paused) {
+    window.speechSynthesis.resume();
+  }
   const clean = text
     .replace(/[*_`#•]/g, ' ')
     .replace(/₹/g, 'rupees ')
@@ -26,7 +29,9 @@ export function speakText(text: string, lang = 'en-IN'): void {
   const utterance = new SpeechSynthesisUtterance(clean);
   utterance.lang = lang;
   utterance.rate = 1.02;
-  window.speechSynthesis.speak(utterance);
+  setTimeout(() => {
+    window.speechSynthesis.speak(utterance);
+  }, 40);
 }
 
 const NUMBER_WORDS: Record<string, number> = {

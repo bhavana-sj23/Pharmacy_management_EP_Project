@@ -590,16 +590,6 @@ export const PharmacyChatbot: React.FC<PharmacyChatbotProps> = ({ publicMode = f
           {/* Floating Teaser Greeting + Quick Input Pill */}
           {showTeaser && (
             <div className="hidden sm:flex items-start gap-2.5 animate-in fade-in">
-              <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-sky-500 p-[2px] shadow-md shrink-0 mt-1">
-                <div className="h-full w-full rounded-full bg-white flex items-center justify-center p-1">
-                  <img
-                    src="/logo.png"
-                    alt="MedAssistant AI"
-                    className="h-full w-full object-contain rounded-full"
-                  />
-                </div>
-              </div>
-
               <div className="flex flex-col gap-2 w-64">
                 <div
                   onClick={() => {

@@ -119,7 +119,7 @@ def download_public_invoice_pdf(invoice_id):
     story = []
 
     store_name = settings.get("store_name", "Shree Vinayaka Medicals & General Store")
-    store_addr = settings.get("store_address", "Main Road, Mandya, Karnataka - 571401")
+    store_addr = settings.get("store_address", "Main Road, Bengaluru, Karnataka - 560001")
     store_phone = settings.get("store_phone", "9876543210")
     store_gstin = settings.get("store_gstin", "29ABCDE1234F1Z5")
     store_dl = f"20B-{settings.get('store_dl_20b', 'KA-1234')} / 21B-{settings.get('store_dl_21b', 'KA-5678')}"

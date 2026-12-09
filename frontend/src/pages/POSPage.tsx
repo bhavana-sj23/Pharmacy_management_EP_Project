@@ -1324,7 +1324,7 @@ export const POSPage: React.FC = () => {
               {/* Store Header */}
               <div className="text-center space-y-0.5 border-b border-dashed border-slate-300 pb-2">
                 <h4 className="font-bold text-sm uppercase tracking-wide">Shree Vinayaka Medicals & General Store</h4>
-                <p className="text-[10px] text-slate-600">{storeSettings.store_address || 'Main Road, Mandya, Karnataka - 571401'}</p>
+                <p className="text-[10px] text-slate-600">{storeSettings.store_address || 'Main Road, Bengaluru, Karnataka - 560001'}</p>
                 <p className="text-[10px] text-slate-600">Ph: {storeSettings.store_phone || '9876543210'}</p>
                 <div className="text-[9px] text-slate-500 pt-1">
                   <span>GSTIN: {storeSettings.store_gstin || '29ABCDE1234F1Z5'}</span>

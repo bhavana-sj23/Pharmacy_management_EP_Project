@@ -77,7 +77,7 @@ export const PublicInvoicePage: React.FC = () => {
 
   const store = invoice.store || {};
   const storeName = store.store_name || 'Shree Vinayaka Medicals & General Store';
-  const storeAddress = store.store_address || 'Main Road, Mandya, Karnataka - 571401';
+  const storeAddress = store.store_address || 'Main Road, Bengaluru, Karnataka - 560001';
   const storePhone = store.store_phone || '9876543210';
   const storeGstin = store.store_gstin || '29ABCDE1234F1Z5';
   const storeDl = `20B-${store.store_dl_20b || 'KA-1234'} / 21B-${store.store_dl_21b || 'KA-5678'}`;

@@ -449,6 +449,13 @@ class GRNService:
             if supplier:
                 supplier.outstanding_balance += grn.total_amount
 
+        # Mark linked Purchase Order as received
+        if grn.purchase_order_id:
+            linked_po = db.session.get(PurchaseOrder, grn.purchase_order_id)
+            if linked_po and linked_po.status not in ("received", "cancelled"):
+                linked_po.status = "received"
+                linked_po.version += 1
+
         grn.status = "posted"
         grn.version += 1
         db.session.commit()

@@ -25,6 +25,7 @@ export const PurchasesPage: React.FC = () => {
 
   // New GRN modal
   const [showGrnModal, setShowGrnModal] = useState(false);
+  const [grnPurchaseOrderId, setGrnPurchaseOrderId] = useState<string | null>(null);
   const [selectedSupplier, setSelectedSupplier] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [receiptDate, setReceiptDate] = useState(new Date().toISOString().split('T')[0]);
@@ -220,6 +221,52 @@ export const PurchasesPage: React.FC = () => {
     }
   };
 
+  const handleUpdatePoStatus = async (poId: string, status: string) => {
+    try {
+      await purchaseApi.updateOrderStatus(poId, status);
+      fetchPurchases();
+    } catch (err: any) {
+      alert(err?.error?.message || `Failed to update PO status to ${status}`);
+    }
+  };
+
+  const handleReceivePoToGrn = async (poId: string) => {
+    try {
+      const res = await purchaseApi.getOrder(poId);
+      const po = res.purchase_order;
+      setGrnPurchaseOrderId(po.id);
+      if (po.supplier_id) setSelectedSupplier(po.supplier_id);
+      setInvoiceNumber('');
+      setReceiptDate(new Date().toISOString().split('T')[0]);
+      const nextYear = new Date();
+      nextYear.setFullYear(nextYear.getFullYear() + 1);
+      const defaultExp = nextYear.toISOString().split('T')[0];
+
+      if (po.items && po.items.length > 0) {
+        setGrnItems(
+          po.items.map((it, idx) => {
+            const prod = products.find((p) => p.id === it.product_id);
+            return {
+              product_id: it.product_id,
+              batch_number: `B-${po.po_number.slice(-4)}-${idx + 1}`,
+              expiry_date: defaultExp,
+              quantity_received: Math.max(1, it.quantity_ordered - (it.quantity_received || 0)),
+              free_quantity: it.free_quantity || 0,
+              unit_rate: String(it.unit_rate || prod?.purchase_rate || '100.00'),
+              mrp: String(prod?.mrp || '130.00'),
+              gst_rate: String(it.gst_rate || prod?.gst_rate || '12.00'),
+              discount_pct: String(it.discount_pct || '0.00'),
+            };
+          })
+        );
+      }
+      setGrnError('');
+      setShowGrnModal(true);
+    } catch (err: any) {
+      alert(err?.error?.message || 'Failed to load Purchase Order items');
+    }
+  };
+
   const handleConfirmAndPostGrn = async (grnId: string, currentStatus: string) => {
     try {
       if (currentStatus === 'draft') {
@@ -279,12 +326,14 @@ export const PurchasesPage: React.FC = () => {
     try {
       const created = await purchaseApi.createGrn({
         supplier_id: selectedSupplier,
+        purchase_order_id: grnPurchaseOrderId || undefined,
         invoice_number: invoiceNumber || undefined,
         receipt_date: receiptDate,
         items: grnItems as any,
       });
       // Automatically confirm so it's ready to post
       await purchaseApi.confirmGrn(created.grn.id);
+      setGrnPurchaseOrderId(null);
       setShowGrnModal(false);
       fetchPurchases();
     } catch (err: any) {
@@ -316,7 +365,10 @@ export const PurchasesPage: React.FC = () => {
             Raise Purchase Order
           </button>
           <button
-            onClick={() => setShowGrnModal(true)}
+            onClick={() => {
+              setGrnPurchaseOrderId(null);
+              setShowGrnModal(true);
+            }}
             className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold hover:bg-emerald-700 shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -582,12 +634,13 @@ export const PurchasesPage: React.FC = () => {
                   <th className="px-4 py-3.5">Order Date</th>
                   <th className="px-4 py-3.5">Total Amount</th>
                   <th className="px-4 py-3.5 text-center">Status</th>
+                  <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {orders.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="text-center py-12 text-slate-400">
+                    <td colSpan={5} className="text-center py-12 text-slate-400">
                       No Purchase Orders recorded.
                     </td>
                   </tr>
@@ -598,9 +651,50 @@ export const PurchasesPage: React.FC = () => {
                       <td className="px-4 py-3.5">{po.order_date}</td>
                       <td className="px-4 py-3.5 font-bold">₹{po.total_amount}</td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 uppercase">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase ${
+                            po.status === 'received'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : po.status === 'confirmed'
+                              ? 'bg-sky-100 text-sky-800'
+                              : po.status === 'cancelled'
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-slate-100 text-slate-800'
+                          }`}
+                        >
                           {po.status}
                         </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {po.status === 'draft' && (
+                            <button
+                              type="button"
+                              onClick={() => handleUpdatePoStatus(po.id, 'confirmed')}
+                              className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-md text-xs font-semibold transition cursor-pointer"
+                            >
+                              Confirm PO
+                            </button>
+                          )}
+                          {(po.status === 'draft' || po.status === 'confirmed' || po.status === 'partial') && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleReceivePoToGrn(po.id)}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-semibold transition cursor-pointer"
+                              >
+                                Receive → GRN
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdatePoStatus(po.id, 'cancelled')}
+                                className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-md text-xs font-semibold transition cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

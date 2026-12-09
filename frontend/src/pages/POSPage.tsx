@@ -760,7 +760,7 @@ export const POSPage: React.FC = () => {
                 placeholder={
                   isListening
                     ? 'Listening… speak medicine name (e.g. Dolo 650)...'
-                    : 'Scan barcode, type, or tap mic to speak medicine name (F2)...'
+                    : 'Type or tap mic to speak medicine name (F2)...'
                 }
                 value={searchQuery}
                 onChange={(e) => {
@@ -894,7 +894,7 @@ export const POSPage: React.FC = () => {
                 <ShoppingCart className="w-12 h-12 text-slate-300 stroke-1 mb-2" />
                 <p className="font-semibold text-slate-700 text-sm">Counter Cart is Empty</p>
                 <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                  Scan a product barcode or press <kbd className="font-mono bg-slate-100 px-1.5 py-0.5 rounded-sm border border-slate-200">F2</kbd> to search medicines by name or generic salt.
+                  Press <kbd className="font-mono bg-slate-100 px-1.5 py-0.5 rounded-sm border border-slate-200">F2</kbd> or tap the mic to search medicines by name or generic salt.
                 </p>
               </div>
             ) : (

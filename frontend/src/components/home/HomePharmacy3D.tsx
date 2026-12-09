@@ -356,7 +356,7 @@ export const HomePharmacy3D: React.FC = () => {
             Smart Pharmacy Engine
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
-            FEFO Billing · Expiry Guard · LightGBM AI
+            FEFO Billing · Expiry Guard · AI Forecasting
           </p>
         </div>
       </div>

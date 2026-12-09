@@ -16,10 +16,21 @@ export const HomePharmacy3D: React.FC = () => {
     const container = containerRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    } catch {
+    let renderer: THREE.WebGLRenderer | null = null;
+    const rendererConfigs: THREE.WebGLRendererParameters[] = [
+      { antialias: true, alpha: true, powerPreference: 'high-performance' },
+      { antialias: true, alpha: true },
+      { antialias: false, alpha: true, failIfMajorPerformanceCaveat: false },
+    ];
+    for (const cfg of rendererConfigs) {
+      try {
+        renderer = new THREE.WebGLRenderer(cfg);
+        break;
+      } catch {
+        renderer = null;
+      }
+    }
+    if (!renderer) {
       setWebglFallback(true);
       return;
     }
@@ -311,13 +322,42 @@ export const HomePharmacy3D: React.FC = () => {
 
   if (webglFallback) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-sky-50 p-6 text-center">
-        <div>
-          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-md">
-            <span className="text-3xl font-bold leading-none">+</span>
-          </div>
-          <p className="text-sm font-semibold text-slate-800">Smart Pharmacy Engine</p>
-          <p className="mt-1 text-xs text-slate-500">Inventory · Billing · AI Forecasting</p>
+      <div className="relative flex h-[280px] sm:h-[340px] lg:h-[400px] w-full items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950/90 via-emerald-950/60 to-slate-950/90 p-6 text-center">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className="h-44 w-44 rounded-full border border-emerald-400/30 animate-[spin_12s_linear_infinite]" />
+          <div className="absolute h-56 w-56 rounded-full border border-sky-400/20 animate-[spin_18s_linear_infinite_reverse]" />
+        </div>
+        <div className="relative z-10 flex flex-col items-center">
+          <svg
+            viewBox="0 0 140 140"
+            className="h-32 w-32 sm:h-40 sm:w-40 drop-shadow-[0_10px_25px_rgba(16,185,129,0.4)] animate-[pulse_4s_ease-in-out_infinite]"
+            aria-label="3D Styled Pharmacy Cross and Capsules"
+          >
+            <defs>
+              <linearGradient id="cross3d" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#34d399" />
+                <stop offset="100%" stopColor="#059669" />
+              </linearGradient>
+              <linearGradient id="capBlue" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="50%" stopColor="#38bdf8" />
+                <stop offset="50%" stopColor="#f8fafc" />
+                <stop offset="100%" stopColor="#e2e8f0" />
+              </linearGradient>
+            </defs>
+            <ellipse cx="70" cy="70" rx="58" ry="22" fill="none" stroke="#38bdf8" strokeWidth="1.5" opacity="0.45" transform="rotate(-24 70 70)" />
+            <ellipse cx="70" cy="70" rx="58" ry="22" fill="none" stroke="#34d399" strokeWidth="1.5" opacity="0.45" transform="rotate(24 70 70)" />
+            <rect x="54" y="28" width="32" height="84" rx="8" fill="url(#cross3d)" />
+            <rect x="28" y="54" width="84" height="32" rx="8" fill="url(#cross3d)" />
+            <rect x="14" y="42" width="24" height="10" rx="5" fill="url(#capBlue)" transform="rotate(-25 26 47)" />
+            <rect x="102" y="88" width="24" height="10" rx="5" fill="url(#capBlue)" transform="rotate(-25 114 93)" />
+          </svg>
+          <p className="mt-2 text-xs font-semibold tracking-wide text-emerald-300">
+            Smart Pharmacy Engine
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            FEFO Billing · Expiry Guard · LightGBM AI
+          </p>
         </div>
       </div>
     );

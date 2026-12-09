@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   TrendingUp,
@@ -28,6 +29,7 @@ import type { SalesAnalytics, HsnGstSummaryItem, TopMover, DeadStockReport } fro
 const COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
 
 export const ReportsPage: React.FC = () => {
+  const navigate = useNavigate();
   const [analytics, setAnalytics] = useState<SalesAnalytics | null>(null);
   const [gstSummary, setGstSummary] = useState<HsnGstSummaryItem[]>([]);
   const [topMovers, setTopMovers] = useState<TopMover[]>([]);
@@ -562,13 +564,13 @@ export const ReportsPage: React.FC = () => {
                         <td className="py-3 px-4 text-right font-semibold text-slate-800 dark:text-slate-200">
                           {it.current_stock}
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-slate-600">
+                        <td className="py-3 px-4 text-right font-mono text-slate-600 dark:text-slate-300">
                           {it.units_sold}
                         </td>
-                        <td className="py-3 px-4 text-slate-600">
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                           {it.last_sold_date || 'Never'}
                         </td>
-                        <td className="py-3 px-4 text-slate-600">
+                        <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
                           {it.earliest_expiry || '—'}
                           {it.days_to_expiry !== null && (
                             <span className="text-[10px] text-slate-400 ml-1">({it.days_to_expiry}d)</span>
@@ -577,8 +579,42 @@ export const ReportsPage: React.FC = () => {
                         <td className="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">
                           ₹{it.stock_value}
                         </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300">
-                          {it.recommended_action}
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 space-y-1.5">
+                          <div>{it.recommended_action}</div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {it.days_to_expiry !== null && it.days_to_expiry <= 90 ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate('/transfers')}
+                                className="px-2.5 py-1 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                              >
+                                Transfer Stock →
+                              </button>
+                            ) : it.classification === 'dead_stock' ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate('/pos')}
+                                className="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                              >
+                                Discount at POS →
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => navigate('/purchases')}
+                                className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                              >
+                                Review Orders →
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => navigate('/batches')}
+                              className="px-2.5 py-1 rounded-md bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 text-[11px] font-semibold transition cursor-pointer"
+                            >
+                              Batches →
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

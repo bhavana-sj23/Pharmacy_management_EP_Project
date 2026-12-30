@@ -7,7 +7,7 @@ health_bp = Blueprint("health", __name__)
 def health_check():
     return jsonify({
         "status": "healthy",
-        "app": "Shree Vinayaka Medicals & General Store",
+        "app": "AI-Powered Multi-Branch Pharmacy Management System",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "service": "api",
         "version": "1.0.0",

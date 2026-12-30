@@ -133,15 +133,15 @@ export const LoginPage: React.FC = () => {
           <div className="mx-auto mb-3 flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
             <img
               src="/logo.png"
-              alt="Shree Vinayaka Medicals Logo"
+              alt="AI-Powered Multi-Branch Pharmacy Management System Logo"
               className="h-full w-full object-contain"
             />
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-950">
-            Shree Vinayaka Medicals
+            AI-Powered Multi-Branch Pharmacy Management System
           </h1>
           <p className="mt-1 text-xs sm:text-sm font-medium text-slate-500">
-            &amp; General Store · Pharmacy Management Platform
+            Smart Inventory, FEFO Billing &amp; Demand Forecasting
           </p>
         </div>
 

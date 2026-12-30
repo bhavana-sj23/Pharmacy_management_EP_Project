@@ -43,7 +43,7 @@ export function formatWhatsAppInvoiceMessage(params: {
   totalAmount: string | number;
   invoiceUrl?: string;
 }): string {
-  const store = params.storeName || 'Shree Vinayaka Medicals & General Store';
+  const store = params.storeName || 'AI-Powered Multi-Branch Pharmacy Management System';
   const lines: string[] = [
     `*${store}*`,
     `Receipt: *${params.invoiceNumber}*`,
@@ -85,7 +85,7 @@ export function formatWhatsAppRxReminderMessage(params: {
   validityDate?: string | null;
   refillsRemaining?: number;
 }): string {
-  const store = params.storeName || 'Shree Vinayaka Medicals & General Store';
+  const store = params.storeName || 'AI-Powered Multi-Branch Pharmacy Management System';
   const greeting = params.patientName ? `Hello ${params.patientName},` : 'Hello,';
   const lines: string[] = [
     greeting,

@@ -224,7 +224,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         {/* Footer shortcuts helper */}
         <div className="flex items-center justify-between px-4 py-2 bg-slate-50 text-xs text-slate-500">
           <span>Tip: Press <kbd className="px-1.5 py-0.5 font-mono bg-white border border-slate-200 rounded">Ctrl+K</kbd> anywhere to open</span>
-          <span>Shree Vinayaka Medicals</span>
+          <span>AI-Powered Multi-Branch Pharmacy Management System</span>
         </div>
       </div>
     </div>

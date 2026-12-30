@@ -136,16 +136,16 @@ export const HomePage: React.FC = () => {
             <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs">
               <img
                 src="/logo.png"
-                alt="Shree Vinayaka Medicals Logo"
+                alt="AI-Powered Multi-Branch Pharmacy Management System Logo"
                 className="h-full w-full object-contain"
               />
             </div>
             <div className="min-w-0">
               <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-900 block leading-tight truncate">
-                Shree Vinayaka Medicals
+                AI-Powered Multi-Branch Pharmacy Management System
               </span>
               <span className="hidden sm:block text-[11px] text-slate-500 font-medium truncate">
-                Pharmacy Management Platform
+                Smart Inventory · FEFO Billing · Demand Forecasting
               </span>
             </div>
           </div>
@@ -334,7 +334,7 @@ export const HomePage: React.FC = () => {
               <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
               <span className="ml-2 text-xs font-medium text-slate-600">
-                Shree Vinayaka Medicals · Interactive Preview
+                AI-Powered Multi-Branch Pharmacy Management System · Interactive Preview
               </span>
             </div>
 
@@ -602,7 +602,7 @@ export const HomePage: React.FC = () => {
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="h-4 w-4 text-slate-400" />
             <span>
-              <strong className="text-slate-700">Shree Vinayaka Medicals &amp; General Store</strong> · Complies with Drugs &amp; Cosmetics Rules 1945 · GST Ready
+              <strong className="text-slate-700">AI-Powered Multi-Branch Pharmacy Management System</strong> · Complies with Drugs &amp; Cosmetics Rules 1945 · GST Ready
             </span>
           </div>
           <div className="flex items-center gap-4">

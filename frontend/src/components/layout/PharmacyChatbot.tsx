@@ -92,7 +92,7 @@ function getPublicReply(message: string): { reply: string; actions: ChatAction[]
   }
   return {
     reply:
-      'Shree Vinayaka Medicals is a complete pharmacy platform with GST billing, expiry & batch alerts, multi-branch transfers, AI photo scanning, and voice billing.',
+      'AI-Powered Multi-Branch Pharmacy Management System is a complete pharmacy platform with GST billing, expiry & batch alerts, multi-branch transfers, AI photo scanning, and voice billing.',
     actions: [{ label: 'Launch 1-Click Demo', path: '/login' }],
     followUp: 'How do I try the 1-Click Demo Login?',
   };

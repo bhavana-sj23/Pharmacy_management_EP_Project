@@ -6,7 +6,7 @@ load_dotenv()
 
 class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY", "vinayaka-medicals-production-secret-key-2026")
-    APP_NAME = "Shree Vinayaka Medicals & General Store"
+    APP_NAME = "AI-Powered Multi-Branch Pharmacy Management System"
     
     # Database
     # Support postgresql://, postgresql+psycopg://, or fallback to sqlite for standalone test

@@ -27,7 +27,7 @@ export const SettingsPage: React.FC = () => {
 
   const [settingsData, setSettingsData] = useState({
     invoice_prefix: 'SVM',
-    invoice_footer: 'Thank you for trusting Shree Vinayaka Medicals! Get well soon.',
+    invoice_footer: 'Thank you for trusting AI-Powered Multi-Branch Pharmacy Management System! Get well soon.',
     near_expiry_days_warning: '90',
     critical_expiry_days: '30',
     allow_substitutes: 'true',

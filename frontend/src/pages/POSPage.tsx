@@ -1323,7 +1323,7 @@ export const POSPage: React.FC = () => {
             <div id="printable-receipt" className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-slate-900 font-mono text-[11px] space-y-3 leading-relaxed">
               {/* Store Header */}
               <div className="text-center space-y-0.5 border-b border-dashed border-slate-300 pb-2">
-                <h4 className="font-bold text-sm uppercase tracking-wide">Shree Vinayaka Medicals & General Store</h4>
+                <h4 className="font-bold text-sm uppercase tracking-wide">AI-Powered Multi-Branch Pharmacy Management System</h4>
                 <p className="text-[10px] text-slate-600">{storeSettings.store_address || 'Main Road, Bengaluru, Karnataka - 560001'}</p>
                 <p className="text-[10px] text-slate-600">Ph: {storeSettings.store_phone || '9876543210'}</p>
                 <div className="text-[9px] text-slate-500 pt-1">
@@ -1407,7 +1407,7 @@ export const POSPage: React.FC = () => {
               {/* Footer Statutory Notice */}
               <div className="text-center text-[9px] text-slate-500 pt-2 border-t border-dashed border-slate-300">
                 <p>Goods once sold cannot be returned without original cash memo.</p>
-                <p className="font-semibold text-slate-700 mt-0.5">Thank you for visiting Shree Vinayaka Medicals!</p>
+                <p className="font-semibold text-slate-700 mt-0.5">Thank you for visiting AI-Powered Multi-Branch Pharmacy Management System!</p>
               </div>
             </div>
 

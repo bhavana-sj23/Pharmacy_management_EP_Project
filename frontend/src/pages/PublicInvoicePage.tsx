@@ -76,7 +76,7 @@ export const PublicInvoicePage: React.FC = () => {
   }
 
   const store = invoice.store || {};
-  const storeName = store.store_name || 'Shree Vinayaka Medicals & General Store';
+  const storeName = store.store_name || 'AI-Powered Multi-Branch Pharmacy Management System';
   const storeAddress = store.store_address || 'Main Road, Bengaluru, Karnataka - 560001';
   const storePhone = store.store_phone || '9876543210';
   const storeGstin = store.store_gstin || '29ABCDE1234F1Z5';

@@ -3,7 +3,7 @@ def test_health_check(client):
     assert res.status_code == 200
     data = res.get_json()
     assert data["status"] == "healthy"
-    assert data["app"] == "Shree Vinayaka Medicals & General Store"
+    assert data["app"] == "AI-Powered Multi-Branch Pharmacy Management System"
 
 
 def test_login_success(client):

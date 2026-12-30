@@ -173,16 +173,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
           <div className="h-9 w-9 rounded-lg border border-slate-200 bg-white p-1 shadow-2xs shrink-0 flex items-center justify-center">
             <img
               src="/logo.png"
-              alt="Shree Vinayaka Medicals"
+              alt="AI-Powered Multi-Branch Pharmacy Management System"
               className="h-full w-full object-contain"
             />
           </div>
           <div className="leading-tight min-w-0">
             <span className="font-bold text-sm tracking-tight text-slate-900 block truncate">
-              Shree Vinayaka
+              AI-Powered Multi-Branch
             </span>
             <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block truncate">
-              Medicals &amp; General
+              Pharmacy Management System
             </span>
           </div>
         </div>

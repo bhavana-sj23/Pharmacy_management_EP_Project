@@ -139,8 +139,8 @@ def seed_database(app=None):
         org = Organization.query.first()
         if not org:
             org = Organization(
-                name="Shree Vinayaka Medicals & General Store",
-                legal_name="Shree Vinayaka Medicals & General Store Pvt Ltd",
+                name="AI-Powered Multi-Branch Pharmacy Management System",
+                legal_name="AI-Powered Multi-Branch Pharmacy Management System",
                 gstin="29AAAAA0000A1Z5",
                 dl_number_20b="KA-B1-20B-128456",
                 dl_number_21b="KA-B1-21B-128457",
@@ -229,14 +229,14 @@ def seed_database(app=None):
 
         # 5. Seed Store Settings
         settings_defaults = [
-            ("store_name", "Shree Vinayaka Medicals & General Store", "general", "Display name on receipts and invoices"),
+            ("store_name", "AI-Powered Multi-Branch Pharmacy Management System", "general", "Display name on receipts and invoices"),
             ("invoice_prefix", "SVM", "billing", "Prefix for generated tax invoices"),
             ("gstin", "29AAAAA0000A1Z5", "compliance", "GST Identification Number"),
             ("dl_number_20b", "KA-B1-20B-128456", "compliance", "Drug Licence 20B (Allopathic)"),
             ("dl_number_21b", "KA-B1-21B-128457", "compliance", "Drug Licence 21B (Retail)"),
             ("address_line1", "Shop No. 4 & 5, Vinayaka Complex, Main Road", "general", "Store address line 1"),
             ("phone", "+91 98450 12345", "general", "Customer contact phone"),
-            ("invoice_footer", "Thank you for trusting Shree Vinayaka Medicals! Get well soon.", "billing", "Footer text on printed receipts"),
+            ("invoice_footer", "Thank you for trusting AI-Powered Multi-Branch Pharmacy Management System! Get well soon.", "billing", "Footer text on printed receipts"),
             ("near_expiry_days_warning", "90", "inventory", "Threshold in days to flag near-expiry batches"),
             ("critical_expiry_days", "30", "inventory", "Days to strictly block sales without manager override"),
             ("allow_substitutes", "true", "billing", "Suggest salt-based generic substitutes at checkout"),

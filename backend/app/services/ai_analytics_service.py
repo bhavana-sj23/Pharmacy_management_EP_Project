@@ -821,7 +821,7 @@ def _check_security_and_scope(text: str) -> Optional[Dict[str, Any]]:
     ):
         return {
             "reply": (
-                "I'm specialized strictly in Shree Vinayaka Medicals store operations, inventory, "
+                "I'm specialized strictly in AI-Powered Multi-Branch Pharmacy Management System store operations, inventory, "
                 "and medicine information — I don't perform general math or off-topic tasks."
             ),
             "actions": [
@@ -837,7 +837,7 @@ def _check_security_and_scope(text: str) -> Optional[Dict[str, Any]]:
     ):
         return {
             "reply": (
-                "I can only help with Shree Vinayaka Medicals store operations, stock, expiry alerts, "
+                "I can only help with AI-Powered Multi-Branch Pharmacy Management System store operations, stock, expiry alerts, "
                 "transfers, sales, and medicine/tablet details."
             ),
             "actions": [
@@ -1038,7 +1038,7 @@ def _call_gemini_free_tier(
     )
 
     prompt = (
-        "You are the Store Co-Pilot for Shree Vinayaka Medicals & General Store. "
+        "You are the Store Co-Pilot for AI-Powered Multi-Branch Pharmacy Management System. "
         + medical_rule
         + "Keep answers concise, factual, and in plain English. Format amounts in ₹. Never invent stock, transfer, or sales numbers. "
         "Refuse any off-topic, math, coding, or security/credential requests politely.\n\n"
@@ -1317,7 +1317,7 @@ def ask_pharmacy_assistant(
         else:
             return {
                 "reply": (
-                    "I'm specialized strictly in Shree Vinayaka Medicals store operations, inventory, "
+                    "I'm specialized strictly in AI-Powered Multi-Branch Pharmacy Management System store operations, inventory, "
                     "billing, and medicine/tablet information. Please ask a pharmacy-related question."
                 ),
                 "actions": [

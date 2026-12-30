@@ -168,7 +168,7 @@ export const DashboardPage: React.FC = () => {
                   <Cross className="w-5 h-5 sm:w-6 sm:h-6 fill-white" />
                 </div>
                 <h1 className="text-xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                  Shree Vinayaka Medicals
+                  AI-Powered Multi-Branch Pharmacy Management System
                 </h1>
               </div>
               <p className="text-slate-600 text-xs sm:text-sm mt-2 max-w-2xl leading-relaxed">
@@ -637,7 +637,7 @@ export const DashboardPage: React.FC = () => {
           <div className="space-y-3.5 text-sm">
             <div>
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Store Legal Name</div>
-              <div className="font-semibold text-slate-800 mt-0.5">{storeInfo?.legal_name || 'Shree Vinayaka Medicals & General Store'}</div>
+              <div className="font-semibold text-slate-800 mt-0.5">{storeInfo?.legal_name || 'AI-Powered Multi-Branch Pharmacy Management System'}</div>
             </div>
 
             <div>

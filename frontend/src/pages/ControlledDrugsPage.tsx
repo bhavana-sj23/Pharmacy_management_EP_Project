@@ -69,7 +69,7 @@ export const ControlledDrugsPage: React.FC = () => {
 
       {/* Print-Only Header */}
       <div className="hidden print:block text-center border-b pb-4 mb-6">
-        <h2 className="text-xl font-bold uppercase tracking-wider">Shree Vinayaka Medicals & General Store</h2>
+        <h2 className="text-xl font-bold uppercase tracking-wider">AI-Powered Multi-Branch Pharmacy Management System</h2>
         <p className="text-xs text-slate-600">Statutory Register of Controlled Drugs (Schedule H, H1 & X)</p>
         <p className="text-xs text-slate-500">Drugs & Cosmetics Rules 1945 - Form 20B/21B Compliant Register</p>
         <p className="text-xs text-slate-400 mt-1">Printed on: {new Date().toLocaleString()}</p>

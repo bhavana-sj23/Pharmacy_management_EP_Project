@@ -118,7 +118,7 @@ def download_public_invoice_pdf(invoice_id):
     styles = getSampleStyleSheet()
     story = []
 
-    store_name = settings.get("store_name", "Shree Vinayaka Medicals & General Store")
+    store_name = settings.get("store_name", "AI-Powered Multi-Branch Pharmacy Management System")
     store_addr = settings.get("store_address", "Main Road, Bengaluru, Karnataka - 560001")
     store_phone = settings.get("store_phone", "9876543210")
     store_gstin = settings.get("store_gstin", "29ABCDE1234F1Z5")
@@ -229,7 +229,7 @@ def download_public_invoice_pdf(invoice_id):
         textColor=colors.HexColor("#64748b")
     )
     story.append(Paragraph("This is an official computer-generated tax invoice issued under Rule 65 of Drugs and Cosmetics Rules 1945.", footer_style))
-    story.append(Paragraph("Thank you for visiting Shree Vinayaka Medicals & General Store!", footer_style))
+    story.append(Paragraph("Thank you for visiting AI-Powered Multi-Branch Pharmacy Management System!", footer_style))
 
     doc.build(story)
     buffer.seek(0)

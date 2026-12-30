@@ -22,7 +22,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
       <div className="flex h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-sky-600 border-t-transparent mx-auto"></div>
-          <p className="mt-4 text-sm font-medium text-slate-600">Loading Shree Vinayaka Medicals...</p>
+          <p className="mt-4 text-sm font-medium text-slate-600">Loading AI-Powered Multi-Branch Pharmacy Management System...</p>
         </div>
       </div>
     );
